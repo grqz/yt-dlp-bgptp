@@ -11,11 +11,12 @@ from yt_dlp.extractor.youtube.pot.provider import (
     ExternalRequestFeature,
     PoTokenContext,
     PoTokenProvider,
+    PoTokenProviderError,
     PoTokenProviderRejectedRequest,
+    PoTokenRequest,
+    PoTokenResponse,
 )
-from yt_dlp.extractor.youtube.pot.utils import WEBPO_CLIENTS
-from yt_dlp.utils import js_to_json
-from yt_dlp.utils.traversal import traverse_obj
+from yt_dlp.extractor.youtube.pot.utils import WEBPO_CLIENTS, get_webpo_content_binding
 
 T = TypeVar('T')
 
@@ -86,30 +87,49 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
                 f'Plugin and {name} major versions are mismatched. '
                 f'Update both the plugin and the {name} to the same version to proceed.')
 
-    def _get_attestation(self, webpage: str | None):
-        if not webpage:
-            return None
-        raw_cd = (
-            traverse_obj(
-                self.ie._search_regex(
-                    r'''(?sx)window\s*\.\s*ytAtN\s*\(\s*
-                        (?P<js>\{.+?}\s*)
-                    \s*\)\s*;''', webpage, 'ytAtP challenge', default=None),
-                ({js_to_json}, {json.loads}, 'R'))
-            or traverse_obj(
-                self.ie._search_regex(
-                    r'''(?sx)window\.ytAtR\s*=\s*(?P<raw_cd>(?P<q>['"])
-                        (?:
-                            \\.|
-                            (?!(?P=q)).
-                        )*
-                    (?P=q))\s*;''', webpage, 'ytAtR challenge', default=None),
-                ({js_to_json}, {json.loads})))
+    def _real_request_pot(
+        self,
+        request: PoTokenRequest,
+    ) -> PoTokenResponse:
+        webpage = request.video_webpage
+        if not webpage and request.internal_client_name == 'web_music':
+            self._warn_and_raise(
+                'BotGuard challenges could not be obtained from the webpage, '
+                'a PO Token cannot be generated because InnerTube challenges '
+                'are currently broken for the web_music client. ')
 
-        if att_txt := traverse_obj(raw_cd, ({json.loads}, 'bgChallenge')):
-            return att_txt
-        self.logger.warning('Failed to extract initial attestation from the webpage')
-        return None
+        req_obj = {
+            'contentBinding': get_webpo_content_binding(request)[0],
+            'webpage': webpage,
+            'proxy': request.request_proxy,
+            'bypassCache': request.bypass_cache,
+            'sourceAddress': request.request_source_address,
+            'disableTlsVerification': not request.request_verify_tls,
+            'innertubeContext': request.innertube_context,
+        }
+        req = json.dumps(req_obj)
+
+        self.logger.trace(f'sending request of length {len(req)} bytes')
+        filtered = {k: v for k, v in req_obj.items() if v and k not in {'webpage', 'innertubeContext'}}
+        self.logger.trace(f'filtered request: {filtered}')
+        raw_resp = self._real_send_req(req, request)
+        try:
+            resp = json.loads(raw_resp)
+        except json.JSONDecodeError as e:
+            raise PoTokenProviderError(
+                f'Error parsing response JSON (caused by {e!r}). '
+                f'response = {raw_resp}')
+
+        if error_msg := resp.get('error'):
+            raise PoTokenProviderError(error_msg)
+        if pot := resp.get('poToken'):
+            return PoTokenResponse(po_token=pot)
+        raise PoTokenProviderError(
+            f'Did not get a poToken. Response: {resp}')
+
+    @abc.abstractmethod
+    def _real_send_req(self, req: str, request: PoTokenRequest) -> str:
+        raise NotImplementedError
 
 
 __all__ = ['__version__']

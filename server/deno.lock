@@ -17,6 +17,7 @@
     "npm:eslint@^10.16.0": "10.16.0",
     "npm:express@^5.3.0": "5.3.0",
     "npm:jsdom@^29.1.1": "29.1.1_canvas@3.2.3",
+    "npm:json5@^2.2.3": "2.2.3",
     "npm:prettier@^3.10.2": "3.10.2",
     "npm:proxy-agent@^8.0.3": "8.0.3",
     "npm:swc-node@1": "1.0.0",
@@ -1447,6 +1448,10 @@
     "json-stable-stringify-without-jsonify@1.0.1": {
       "integrity": "sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw=="
     },
+    "json5@2.2.3": {
+      "integrity": "sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==",
+      "bin": true
+    },
     "keyv@5.6.0": {
       "integrity": "sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==",
       "dependencies": [
@@ -2131,6 +2136,7 @@
         "npm:eslint@^10.16.0",
         "npm:express@^5.3.0",
         "npm:jsdom@^29.1.1",
+        "npm:json5@^2.2.3",
         "npm:prettier@^3.10.2",
         "npm:proxy-agent@^8.0.3",
         "npm:swc-node@1",

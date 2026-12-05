@@ -8,11 +8,9 @@ from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenProviderError,
     PoTokenProviderRejectedRequest,
     PoTokenRequest,
-    PoTokenResponse,
     register_preference,
     register_provider,
 )
-from yt_dlp.extractor.youtube.pot.utils import get_webpo_content_binding
 from yt_dlp.networking.common import Request
 from yt_dlp.networking.exceptions import HTTPError, TransportError
 
@@ -22,7 +20,7 @@ from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
 @register_provider
 class BgUtilHTTPPTP(BgUtilPTPBase):
     PROVIDER_NAME = 'bgutil:http'
-    DEFAULT_BASE_URL = 'http://127.0.0.1:4416'
+    DEFAULT_BASE_URL = 'http://127.0.0.1:4421'
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -94,10 +92,7 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
     def is_available(self):
         return self._server_available or self._last_server_check + 60 < int(time.time())
 
-    def _real_request_pot(
-        self,
-        request: PoTokenRequest,
-    ) -> PoTokenResponse:
+    def _real_send_req(self, req: str, request: PoTokenRequest) -> str:
         if not self._check_server_availability(request):
             raise PoTokenProviderRejectedRequest(
                 f'{self.PROVIDER_NAME} server is not available')
@@ -105,54 +100,18 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
         # used for CI check
         self.logger.trace('Generating POT via HTTP server')
 
-        if self._configuration_arg('disable_innertube', default=[None])[0] is not None:
-            self._warn_and_raise(
-                "'youtubepot-bgutilhttp:disable_innertube' extractor arg is deprecated")
-
-        challenge = self._get_attestation(request.video_webpage)
-        # The challenge is falsy when the webpage and the challenge are unavailable
-        # In this case, we need to disable /att/get since it's broken for web_music
-        if not challenge and request.internal_client_name == 'web_music':
-            self._warn_and_raise(
-                'BotGuard challenges could not be obtained from the webpage, '
-                'a PO Token cannot be generated because InnerTube challenges '
-                'are currently broken for the web_music client. ')
-
         try:
-            response = self._request_webpage(
+            return self._request_webpage(
                 request=Request(
-                    f'{self._base_url}/get_pot', data=json.dumps({
-                        'bypass_cache': request.bypass_cache,
-                        'challenge': challenge,
-                        'content_binding': get_webpo_content_binding(request)[0],
-                        'disable_tls_verification': not request.request_verify_tls,
-                        'proxy': request.request_proxy,
-                        'innertube_context': request.innertube_context,
-                        'source_address': request.request_source_address,
-                    }).encode(), headers={'Content-Type': 'application/json'},
-                    extensions={'timeout': self._GETPOT_TIMEOUT}, proxies={'all': None}),
+                    f'{self._base_url}/get_pot', data=req.encode(),
+                    headers={'Content-Type': 'application/json'},
+                    extensions={'timeout': self._GETPOT_TIMEOUT},
+                    proxies={'all': None}),
                 note=f'Generating a {request.context.value} PO Token for '
-                f'{request.internal_client_name} client via bgutil HTTP server',
-            )
+                f'{request.internal_client_name} client via bgutil HTTP server').read().decode()
         except Exception as e:
             raise PoTokenProviderError(
-                f'Error reaching POST /get_pot (caused by {e!r})') from e
-
-        try:
-            response_json = json.load(response)
-        except Exception as e:
-            raise PoTokenProviderError(
-                f'Error parsing response JSON (caused by {e!r}). response = {response.read().decode()}') from e
-
-        if error_msg := response_json.get('error'):
-            raise PoTokenProviderError(error_msg)
-        if 'poToken' not in response_json:
-            raise PoTokenProviderError(
-                f'Server did not respond with a poToken. Received response: {response}')
-
-        po_token = response_json['poToken']
-        self.logger.trace(f'Generated POT: {po_token}')
-        return PoTokenResponse(po_token=po_token)
+                f'Error reaching POST /get_pot (caused by {e!r})')
 
 
 @register_preference(BgUtilHTTPPTP)
@@ -160,5 +119,4 @@ def bgutil_HTTP_getpot_preference(provider, request):
     return 130
 
 
-__all__ = [BgUtilHTTPPTP.__name__,
-           bgutil_HTTP_getpot_preference.__name__]
+__all__ = [BgUtilHTTPPTP.__name__]

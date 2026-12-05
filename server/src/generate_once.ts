@@ -1,8 +1,13 @@
-import { SessionManager, YoutubeSessionDataCaches } from "./session_manager.ts";
-import { VERSION } from "./utils.ts";
+import {
+    SessionManager,
+    YoutubeSessionDataCaches,
+    PoTokenRequest,
+} from "./session_manager.ts";
+import { strerror, VERSION } from "./utils.ts";
 import { Command } from "commander";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as readline from "node:readline/promises";
 
 // Follow XDG Base Directory Specification: https://specifications.freedesktop.org/basedir-spec/latest/
 let cachedir;
@@ -28,16 +33,8 @@ if (!fs.existsSync(cachedir)) {
 const CACHE_PATH = path.resolve(cachedir, "cache.json");
 
 const program = new Command()
-    .option("-c, --content-binding <content-binding>")
-    .option("-v, --visitor-data <visitordata>") // to be removed in a future version
-    .option("-d, --data-sync-id <data-sync-id>") // to be removed in a future version
-    .option("-p, --proxy <proxy-all>")
-    .option("-b, --bypass-cache")
-    .option("-s, --source-address <source-address>")
-    .option("--innertube-context <innertube-context>")
-    .option("--disable-tls-verification")
     .option("--version")
-    .option("--verbose")
+    .option("-v, --verbose")
     .exitOverride();
 
 try {
@@ -56,21 +53,7 @@ const options = program.opts();
         console.log(VERSION);
         process.exit(0);
     }
-    if (options.dataSyncId) {
-        console.error(
-            "Data sync id is deprecated, use --content-binding instead",
-        );
-        process.exit(1);
-    }
-    if (options.visitorData) {
-        console.error(
-            "Visitor data is deprecated, use --content-binding instead",
-        );
-        process.exit(1);
-    }
 
-    const contentBinding = options.contentBinding;
-    const proxy = options.proxy || "";
     const verbose = options.verbose || false;
     const cache: YoutubeSessionDataCaches = {};
     if (fs.existsSync(CACHE_PATH)) {
@@ -102,18 +85,24 @@ const options = program.opts();
     const sessionManager = new SessionManager(verbose, cache || {});
 
     try {
-        const sessionData = await sessionManager.generatePoToken(
-            contentBinding,
-            proxy,
-            options.bypassCache || false,
-            options.sourceAddress,
-            options.disableTlsVerification || false,
-            undefined, // challenge
-            options.innertubeContext !== undefined
-                ? JSON.parse(options.innertubeContext)
-                : undefined, // innertubeContext
-        );
-
+        for await (const line of readline.createInterface({
+            input: process.stdin,
+        })) {
+            let response = {};
+            try {
+                response = await sessionManager.generatePoToken(
+                    JSON.parse(line) as PoTokenRequest,
+                );
+            } catch (e) {
+                console.error(
+                    `Failed while generating POT. (Caused by ${strerror(e)})`,
+                );
+                console.log(JSON.stringify({ error: strerror(e) }));
+                continue;
+            }
+            console.log(JSON.stringify(response));
+        }
+    } finally {
         try {
             fs.writeFileSync(
                 CACHE_PATH,
@@ -123,17 +112,7 @@ const options = program.opts();
                 "utf8",
             );
         } catch (e) {
-            console.warn(
-                `Error writing cache. err.name = ${e.name}. err.message = ${e.message}. err.stack = ${e.stack}`,
-            );
-        } finally {
-            console.log(JSON.stringify(sessionData));
+            console.warn(`Error writing cache. ${e.stack}`);
         }
-    } catch (e) {
-        console.error(
-            `Failed while generating POT. err.name = ${e.name}. err.message = ${e.message}. err.stack = ${e.stack}`,
-        );
-        console.log(JSON.stringify({}));
-        process.exit(1);
     }
 })();

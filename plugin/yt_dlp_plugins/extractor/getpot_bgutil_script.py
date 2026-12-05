@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import abc
 import functools
-import json
 import os
 import re
 import subprocess
@@ -12,13 +11,10 @@ from typing import Iterable
 
 from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenProviderError,
-    PoTokenProviderRejectedRequest,
     PoTokenRequest,
-    PoTokenResponse,
     register_preference,
     register_provider,
 )
-from yt_dlp.extractor.youtube.pot.utils import get_webpo_content_binding
 from yt_dlp.utils import Popen, int_or_none, shell_quote
 from yt_dlp.utils.traversal import traverse_obj
 
@@ -181,8 +177,10 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         try:
             self.logger.debug(f'Executing command: {args_str}')
             output, _, returncode = Popen.run(
-                args, env=self._jsrt_envs(), timeout=timeout, text=True,
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **kw)
+                args, env=self._jsrt_envs(), timeout=timeout,
+                text=kw.pop('text', True),
+                stdin=kw.pop('stdin', subprocess.DEVNULL),
+                stdout=subprocess.PIPE, **kw)
             if returncode:
                 raise subprocess.CalledProcessError(returncode, args, output=output)
             return output.strip()
@@ -228,54 +226,17 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self._check_version(stdout, name='script')
             return True
 
-    def _real_request_pot(
-        self,
-        request: PoTokenRequest,
-    ) -> PoTokenResponse:
-        content_binding, _ = get_webpo_content_binding(request)
-        if content_binding is None:
-            raise PoTokenProviderRejectedRequest('Could not get WebPO content binding')
-
-        command_args = [
-            self._jsrt_path, *self._jsrt_args(), self._script_path,
-            '-c', content_binding,
-            '--innertube-context', json.dumps(request.innertube_context),
-        ]
-        if proxy := request.request_proxy:
-            command_args.extend(['-p', proxy])
-        if request.bypass_cache:
-            command_args.append('--bypass-cache')
-        if request.request_source_address:
-            command_args.extend(
-                ['--source-address', request.request_source_address])
-        if request.request_verify_tls is False:
-            command_args.append('--disable-tls-verification')
-
+    def _real_send_req(self, req: str, request: PoTokenRequest) -> str:
         # used for CI check
         self.logger.trace(
             f'Generating POT via script: {self._script_path}')
         self.logger.info(
             f'Generating a {request.context.value} PO Token for '
             f'{request.internal_client_name} client via bgutil script')
-
-        stdout_lines = self._run_and_strip(*command_args, timeout=self._GETPOT_TIMEOUT).splitlines()
-        if not stdout_lines:
-            raise PoTokenProviderError('Script stdout is empty.')
-
-        # The JSON response is always the last line
-        json_resp = stdout_lines.pop()
-        self.logger.trace(f'JSON response:\n{json_resp}')
-        if stdout_extra := '\n'.join(stdout_lines):
-            self.logger.debug(f'Script stdout:\n{stdout_extra}')
-
-        try:
-            script_data_resp = json.loads(json_resp)
-        except json.JSONDecodeError as e:
-            raise PoTokenProviderError(
-                f'Error parsing JSON response from script (caused by {e!r}).')
-        if pot := script_data_resp.get('poToken'):
-            return PoTokenResponse(po_token=pot)
-        raise PoTokenProviderError('The script did not respond with a poToken.')
+        # TODO: persistent subprocess
+        return self._run_and_strip(
+            self._jsrt_path, *self._jsrt_args(), self._script_path, '-v',
+            timeout=self._GETPOT_TIMEOUT, input=req, stdin=subprocess.PIPE)
 
 
 @register_provider
