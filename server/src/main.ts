@@ -1,4 +1,8 @@
-import { InvalidProxyError, SessionManager } from "./session_manager.ts";
+import {
+    InvalidProxyError,
+    SessionManager,
+    PoTokenRequest,
+} from "./session_manager.ts";
 import { strerror, VERSION } from "./utils.ts";
 import { Command } from "commander";
 import express from "express";
@@ -27,7 +31,7 @@ const program = new Command()
 
 const cliOptions = program.opts();
 
-const PORT_NUMBER = cliOptions.port || 4416;
+const PORT_NUMBER = cliOptions.port || 4421;
 
 const httpServer = express();
 httpServer.use((request, response, next) => {
@@ -41,7 +45,7 @@ httpServer.use((request, response, next) => {
     }
     next();
 });
-httpServer.use(express.json());
+httpServer.use(express.json({ limit: "3mb" }));
 
 // Bind the IPv6 and IPv4 localhost addresses as separate sockets, with the
 // IPv6 one restricted to IPv6 so the two never overlap. Every address is
@@ -119,38 +123,11 @@ httpServer.post("/get_pot", async (request, response) => {
     }
 
     const body = request.body || {};
-    if (body.data_sync_id)
-        return response.status(400).send({
-            error: "data_sync_id is deprecated, use content_binding instead",
-        });
-    if (body.visitor_data)
-        return response.status(400).send({
-            error: "visitor_data is deprecated, use content_binding instead",
-        });
-    if (body.disable_innertube)
-        return response.status(400).send({
-            error: "disable_innertube is deprecated because the /Create endpoint doesn't work anymore",
-        });
-
-    const contentBinding: string | undefined = body.content_binding;
-    const proxy: string = body.proxy;
-    const bypassCache: boolean = body.bypass_cache || false;
-    const sourceAddress: string | undefined = body.source_address;
-    const disableTlsVerification: boolean =
-        body.disable_tls_verification || false;
 
     try {
-        const sessionData = await sessionManager.generatePoToken(
-            contentBinding,
-            proxy,
-            bypassCache,
-            sourceAddress,
-            disableTlsVerification,
-            body.challenge,
-            body.innertube_context,
+        response.send(
+            await sessionManager.generatePoToken(body as PoTokenRequest),
         );
-
-        response.send(sessionData);
     } catch (e) {
         const msg = strerror(e, /*update=*/ true);
         if (!(e instanceof InvalidProxyError)) console.error(e.stack);
