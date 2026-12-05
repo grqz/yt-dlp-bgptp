@@ -248,16 +248,13 @@ export class SessionManager {
     ): Promise<BGChallengeInfo> {
         try {
             if (!webpage) {
-                const pageResponse = await bgFetch(
-                    "https://www.youtube.com",
-                    {
-                        headers: {
-                            accept: "*/*",
-                            "accept-language": "en-US,en;q=0.7",
-                            "user-agent": USER_AGENT,
-                        },
+                const pageResponse = await bgFetch("https://www.youtube.com", {
+                    headers: {
+                        accept: "*/*",
+                        "accept-language": "en-US,en;q=0.7",
+                        "user-agent": USER_AGENT,
                     },
-                );
+                });
                 webpage = await pageResponse.text();
                 this.logger.debug("Using challenge from the homepage");
             } else {
@@ -295,10 +292,7 @@ export class SessionManager {
         bgFetch: typeof fetch,
         webpage?: string,
     ): Promise<TokenMinter> {
-        const challengeInfo = await this.getChallengeInfo(
-            bgFetch,
-            webpage,
-        );
+        const challengeInfo = await this.getChallengeInfo(bgFetch, webpage);
 
         const { program, globalName, interpreterHash } = challengeInfo;
         const interpreterJSResponse = await bgFetch(
@@ -307,8 +301,7 @@ export class SessionManager {
         // TODO: cache js as vm.Script
         const interpreterJS = await interpreterJSResponse.text();
 
-        if (!interpreterJS)
-            throw new Error("Could not load VM");
+        if (!interpreterJS) throw new Error("Could not load VM");
 
         const dom = new JSDOM(
             '<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>',
@@ -348,14 +341,15 @@ export class SessionManager {
                         string,
                     ];
 
-                    if (!integrityToken)
-                        throw new Error('no it');
+                    if (!integrityToken) throw new Error("no it");
                     console.warn(integrityToken);
-                    smuggle.hsIT = atob(integrityToken
-                        .replace('-', '+')
-                        .replace('_', '/'));
-                    smuggle.hdExpiry = performance.now() + Math.min(43200, estimatedTtlSecs) * 1000;
-                    runInContext('smuggle.gcbContinue();', ctx);
+                    smuggle.hsIT = atob(
+                        integrityToken.replace("-", "+").replace("_", "/"),
+                    );
+                    smuggle.hdExpiry =
+                        performance.now() +
+                        Math.min(43200, estimatedTtlSecs) * 1000;
+                    runInContext("smuggle.gcbContinue();", ctx);
                 } catch (e) {
                     (this as SmuggleData).hcbReject(e);
                 }
@@ -363,10 +357,11 @@ export class SessionManager {
         };
         (wind as any).smuggle = smuggle;
 
-        const cb = await new Promise((res, rej)=>{
+        const cb = await new Promise((res, rej) => {
             smuggle.hcbResolve = res;
             smuggle.hcbReject = rej;
-            runInContext(`
+            runInContext(
+                `
 
             (async function ({ytcfg, globalName, program}, ijs) {
                 window.yt = {config_: ytcfg};
@@ -432,7 +427,9 @@ export class SessionManager {
                 ${interpreterJS}
             });
 
-            `, ctx);
+            `,
+                ctx,
+            );
         });
         // TODO: kill clients on timeout(?)
         const fullSmuggle = smuggle as SmuggleData;

@@ -11,13 +11,12 @@ export function strerror(e: any, update?: boolean): string {
                 (e.cause && e.cause !== e
                     ? ` (caused by ${strerror(e.cause)})`
                     : "")
-              : (()=>{
-                const string = JSON.stringify(e);
-                if (string !== '{}')
-                    return `Unknown error: ${string}`;
-                console.error(e.stack)
-                return `${e.name}: ${e.message}`;
-              })();
+              : (() => {
+                    const string = JSON.stringify(e);
+                    if (string !== "{}") return `Unknown error: ${string}`;
+                    console.error(e.stack);
+                    return `${e.name}: ${e.message}`;
+                })();
     if (update) {
         const idx = msg.indexOf(": ");
         e.message = idx == -1 ? msg : msg.slice(idx + 2);
