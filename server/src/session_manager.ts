@@ -5,7 +5,7 @@ import { Agent } from "node:https";
 import { ProxyAgent } from "proxy-agent";
 import { JSDOM } from "jsdom";
 import { Innertube, Context as InnertubeContext } from "youtubei.js";
-import { runInContext } from "node:vm";
+import { runInContext, Script } from "node:vm";
 
 interface YoutubeSessionData {
     poToken: string;
@@ -33,6 +33,7 @@ interface SmuggleData {
     hcbReject: (cb: Error) => void;
 
     // guest
+    goInfo: unknown;
     gaWpso: unknown[];
     gcbContinue: () => Promise<void>;
 }
@@ -191,11 +192,82 @@ type TokenMinter = {
 };
 
 type MinterCache = Map<string, TokenMinter>;
+type ScriptCache = Map<string, Script>;
 
 export class SessionManager {
     // hardcoded API key that has been used by youtube for years
     private static readonly REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
+    private static readonly initScript = new Script(`
+        window.smuggle.goInfo = JSON.parse(window.smuggle.hsInfo);
+        window.yt = {config_: window.smuggle.goInfo.ytcfg};
+    `);
+    private static readonly bgScript = new Script(`
+
+        (async function () {
+            const {ytcfg, globalName, program} = this.goInfo;
+            console.warn(globalThis === window, globalThis === this, globalThis === self,
+                    yt.config_ instanceof Object);
+            try {
+                const vm = globalThis[globalName];
+                if (!vm)
+                    throw new this.hError('VM not found');
+                if (!vm.a)
+                    throw new this.hError('VM init fn not found');
+                const vmFns = {};
+                const asnap = await new Promise(resolve=>vm.a(
+                    program,
+                    resolve,
+                    true,
+                    undefined,
+                    function() { },
+                    [[], []]));
+                if (!asnap)
+                    throw new this.hError('asnap not found');
+                this.gaWpso = [];
+                const resp = await new Promise(resolve=>asnap(resolve, [
+                    void 0, void 0,
+                    this.gaWpso, void 0,
+                ]));
+                this.hcbGetIT(resp);
+                smuggle.gcbContinue = async function (){
+                    try {
+                        const it = new Uint8Array(
+                            [ ...this.hsIT ].map(
+                                (char) => char.charCodeAt(0)
+                            )
+                        );
+
+                        const getm = this.gaWpso[0];
+                        if (!getm)
+                            throw new this.hError('PMD getminter');
+                        const cb = await getm(it);
+                        if (!(cb instanceof Function))
+                            throw new this.hError('APF func');
+                        this.hcbResolve((contentBinding)=>{
+                            const raw = cb(
+                                new TextEncoder().encode(contentBinding),
+                            )
+                            if (!raw)
+                                throw new this.hError('YNJ:Undefined');
+                            if (!(raw instanceof Uint8Array))
+                                throw new this.hError('ODM:Invalid');
+                            return btoa(String.fromCharCode(...raw))
+                                .replace('+', '-')
+                                .replace('/', '_');
+                        });
+                    } catch (e) {
+                        this.hcbReject(e);
+                    }
+                };
+            } catch(e) {
+                this.hcbReject(e);
+            }
+        }).call(smuggle);
+
+    `);
+    private static readonly resolveITScript = new Script("smuggle.gcbContinue();");
     private _minterCache: MinterCache = new Map();
+    private _scriptLruCache: ScriptCache = new Map();
     private TOKEN_TTL_HOURS: number;
     private logger: Logger;
 
@@ -281,7 +353,7 @@ export class SessionManager {
                     ytcfg,
                 };
             }
-            throw new Error("Could not get challenge info");
+            throw new Error("invalid challenge info");
         } catch (e) {
             throw new Error("Could not get BotGuard challenge", { cause: e });
         }
@@ -294,14 +366,22 @@ export class SessionManager {
     ): Promise<TokenMinter> {
         const challengeInfo = await this.getChallengeInfo(bgFetch, webpage);
 
-        const { program, globalName, interpreterHash } = challengeInfo;
-        const interpreterJSResponse = await bgFetch(
-            `https://www.google.com/js/th/${interpreterHash}.js`,
-        );
-        // TODO: cache js as vm.Script
-        const interpreterJS = await interpreterJSResponse.text();
+        const { interpreterHash } = challengeInfo;
+        if (!/^[\w-]{43}$/.test(interpreterHash))
+            throw new Error("unexpected interpreter hash format");
+        let ijs = this._scriptLruCache.get(interpreterHash);
+        if (ijs === undefined) {
+            const interpreterJSResponse = await bgFetch(
+                `https://www.google.com/js/th/${interpreterHash}.js`,
+            );
+            const interpreterJS = await interpreterJSResponse.text();
+            if (!interpreterJS) throw new Error("could not get js source");
 
-        if (!interpreterJS) throw new Error("Could not load VM");
+            this._scriptLruCache.delete(interpreterHash);
+            this._scriptLruCache.set(interpreterHash, ijs = new Script(interpreterJS));
+            if (this._scriptLruCache.size > 6)
+                this._scriptLruCache.delete(this._scriptLruCache.keys().next().value!);
+        }
 
         const dom = new JSDOM(
             '<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>',
@@ -312,12 +392,11 @@ export class SessionManager {
                 runScripts: "outside-only",
             },
         );
-        const wind = dom.window;
         const ctx = dom.getInternalVMContext();
         const smuggle: Partial<SmuggleData> = {
             hsInfo: JSON.stringify(challengeInfo),
             hError: Error,
-            async hcbGetIT(body: string) {
+            async hcbGetIT(sshot: string) {
                 try {
                     // TODO: statem, reduce args, delegate IT to client
                     const integrityTokenResp = await bgFetch(
@@ -325,7 +404,7 @@ export class SessionManager {
                         {
                             method: "POST",
                             headers: getHeaders(),
-                            body,
+                            body: JSON.stringify([SessionManager.REQUEST_KEY, sshot]),
                         },
                     );
 
@@ -349,87 +428,20 @@ export class SessionManager {
                     smuggle.hdExpiry =
                         performance.now() +
                         Math.min(43200, estimatedTtlSecs) * 1000;
-                    runInContext("smuggle.gcbContinue();", ctx);
+                    SessionManager.resolveITScript.runInContext(ctx, {timeout: 5000});
                 } catch (e) {
                     (this as SmuggleData).hcbReject(e);
                 }
             },
         };
-        (wind as any).smuggle = smuggle;
+        dom.window.smuggle = smuggle;
 
         const cb = await new Promise((res, rej) => {
             smuggle.hcbResolve = res;
             smuggle.hcbReject = rej;
-            runInContext(
-                `
-
-            (async function ({ytcfg, globalName, program}, ijs) {
-                window.yt = {config_: ytcfg};
-                console.warn(globalThis === window, globalThis === this, globalThis === self,
-                        yt.config_ instanceof Object);
-                ijs();
-                try {
-                    const vm = globalThis[globalName];
-                    if (!vm)
-                        throw new this.hError('VM not found');
-                    if (!vm.a)
-                        throw new this.hError('VM init fn not found');
-                    const vmFns = {};
-                    const asnap = await new Promise(resolve=>vm.a(
-                        program,
-                        resolve,
-                        true,
-                        undefined,
-                        function() { },
-                        [[], []]));
-                    if (!asnap)
-                        throw new this.hError('asnap not found');
-                    this.gaWpso = [];
-                    const resp = await new Promise(resolve=>asnap(resolve, [
-                        void 0, void 0,
-                        this.gaWpso, void 0,
-                    ]));
-                    this.hcbGetIT(JSON.stringify(['O43z0dpjhgX20SCx4KAo', resp]));
-                    smuggle.gcbContinue = async function (){
-                        try {
-                            const it = new Uint8Array(
-                                [ ...this.hsIT ].map(
-                                    (char) => char.charCodeAt(0)
-                                )
-                            );
-
-                            const getm = this.gaWpso[0];
-                            if (!getm)
-                                throw new this.hError('PMD getminter');
-                            const cb = await getm(it);
-                            if (!(cb instanceof Function))
-                                throw new this.hError('APF func');
-                            this.hcbResolve((contentBinding)=>{
-                                const raw = cb(
-                                    new TextEncoder().encode(contentBinding),
-                                )
-                                if (!raw)
-                                    throw new this.hError('YNJ:Undefined');
-                                if (!(raw instanceof Uint8Array))
-                                    throw new this.hError('ODM:Invalid');
-                                return btoa(String.fromCharCode(...raw))
-                                    .replace('+', '-')
-                                    .replace('/', '_');
-                            });
-                        } catch (e) {
-                            this.hcbReject(e);
-                        }
-                    };
-                } catch(e) {
-                    this.hcbReject(e);
-                }
-            }).call(smuggle, JSON.parse(smuggle.hsInfo), ()=>{
-                ${interpreterJS}
-            });
-
-            `,
-                ctx,
-            );
+            SessionManager.initScript.runInContext(ctx, {timeout: 1000});
+            ijs.runInContext(ctx, {timeout: 5000});
+            SessionManager.bgScript.runInContext(ctx, {timeout: 5000});
         });
         // TODO: kill clients on timeout(?)
         const fullSmuggle = smuggle as SmuggleData;
@@ -551,7 +563,6 @@ export class SessionManager {
         );
 
         const bgFetch = this.getFetch(pxySpec, 3, 5000);
-        let innertube: Innertube | undefined = undefined;
         if (!contentBinding && innertubeContext) {
             this.logger.warn(
                 "No content binding provided, using the one from the supplied Innertube context...",
@@ -563,7 +574,7 @@ export class SessionManager {
             this.logger.warn(
                 "No content binding provided, generating visitor data via Innertube...",
             );
-            innertube = await Innertube.create({
+            const innertube = await Innertube.create({
                 retrieve_player: false,
                 fetch: bgFetch,
             });
@@ -571,8 +582,6 @@ export class SessionManager {
         }
 
         if (!contentBinding) throw new Error("Unable to generate visitor data");
-
-        if (!innertubeContext) innertubeContext = innertube?.session.context;
 
         if (!bypassCache) {
             if (this.youtubeSessionDataCaches) {
