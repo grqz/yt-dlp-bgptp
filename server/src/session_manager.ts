@@ -1,18 +1,11 @@
 import axios, { AxiosRequestConfig } from "axios";
 import { buildURL, getHeaders, USER_AGENT } from "bgutils-js/utils";
-import type { WebPoSignalOutput } from "bgutils-js/shared-types";
-import { BotGuardClient } from "bgutils-js/botguard";
-import { WebPoMinter } from "bgutils-js/webpo";
 import JSON5 from "json5";
 import { Agent } from "node:https";
 import { ProxyAgent } from "proxy-agent";
 import { JSDOM } from "jsdom";
 import { Innertube, Context as InnertubeContext } from "youtubei.js";
-
-interface PotContext {
-    fetch: typeof fetch;
-    globalObj: typeof globalThis;
-}
+import { runInContext } from "node:vm";
 
 interface YoutubeSessionData {
     poToken: string;
@@ -24,6 +17,24 @@ interface BGChallengeInfo {
     globalName: string;
     interpreterHash: string;
     program: string;
+    ytcfg: object;
+}
+
+type MinterCallback = (contentBinding: string) => string;
+interface SmuggleData {
+    // host
+    hsInfo: string;
+    hError: typeof Error;
+
+    hcbGetIT: (body: string) => Promise<void>;
+    hsIT: string;
+    hdExpiry: number;
+    hcbResolve: (cb: MinterCallback) => void;
+    hcbReject: (cb: Error) => void;
+
+    // guest
+    gaWpso: unknown[];
+    gcbContinue: () => Promise<void>;
 }
 
 export interface PoTokenRequest {
@@ -173,9 +184,10 @@ class CacheSpec {
 }
 
 type TokenMinter = {
-    expiry: Date;
+    expiry: number;
     integrityToken: string;
-    minter: WebPoMinter;
+    minter: MinterCallback;
+    dom: JSDOM;
 };
 
 type MinterCache = Map<string, TokenMinter>;
@@ -183,7 +195,6 @@ type MinterCache = Map<string, TokenMinter>;
 export class SessionManager {
     // hardcoded API key that has been used by youtube for years
     private static readonly REQUEST_KEY = "O43z0dpjhgX20SCx4KAo";
-    private static hasDom = false;
     private _minterCache: MinterCache = new Map();
     private TOKEN_TTL_HOURS: number;
     private logger: Logger;
@@ -197,29 +208,6 @@ export class SessionManager {
         this.TOKEN_TTL_HOURS = process.env.TOKEN_TTL
             ? parseInt(process.env.TOKEN_TTL)
             : 6;
-        if (!SessionManager.hasDom) {
-            // TODO: node:vm
-            const dom = new JSDOM(
-                '<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>',
-                {
-                    url: "https://www.youtube.com/",
-                    referrer: "https://www.youtube.com/",
-                    resources: { userAgent: USER_AGENT },
-                },
-            );
-
-            Object.assign(globalThis, {
-                window: dom.window,
-                document: dom.window.document,
-                location: dom.window.location,
-                origin: dom.window.origin,
-            });
-
-            Object.defineProperty(globalThis, "navigator", {
-                value: dom.window.navigator,
-            });
-            SessionManager.hasDom = true;
-        }
     }
 
     public invalidateCaches() {
@@ -228,9 +216,7 @@ export class SessionManager {
     }
 
     public invalidateIT() {
-        this._minterCache.forEach((minterCache) => {
-            minterCache.expiry = new Date(0);
-        });
+        this._minterCache.clear();
     }
 
     public cleanupCaches() {
@@ -256,14 +242,13 @@ export class SessionManager {
         return this._minterCache;
     }
 
-    private async getDescrambledChallenge(
-        potCtx: PotContext,
+    private async getChallengeInfo(
+        bgFetch: typeof fetch,
         webpage?: string,
-        innertubeContext?: InnertubeContext,
     ): Promise<BGChallengeInfo> {
         try {
             if (!webpage) {
-                const pageResponse = await potCtx.fetch(
+                const pageResponse = await bgFetch(
                     "https://www.youtube.com",
                     {
                         headers: {
@@ -280,12 +265,8 @@ export class SessionManager {
             }
 
             const ytcfgMatch = webpage.match(/ytcfg\.set\(({.+?})\);/s);
-            if (!ytcfgMatch) throw new Error("Could not get ytcfg");
-
-            const g: any = globalThis as any;
-            g.yt = g.window.yt = {
-                config_: JSON.parse(ytcfgMatch[1] as string),
-            };
+            if (!ytcfgMatch) throw new Error("Could not find ytcfg");
+            const ytcfg = JSON.parse(ytcfgMatch[1] as string);
 
             const attMatch = webpage.match(
                 /window\.ytAtN\(\s*({[\s\S]*?})\s*\)/,
@@ -293,9 +274,15 @@ export class SessionManager {
             if (!attMatch) throw new Error("Could not match ytAtN challenge");
             const attData = JSON5.parse(attMatch[1] as string);
             const { bgChallenge } = JSON5.parse(attData.R);
+
             const { program, globalName, interpreterHash } = bgChallenge;
             if (program && globalName && interpreterHash) {
-                return bgChallenge as BGChallengeInfo;
+                return {
+                    program,
+                    globalName,
+                    interpreterHash,
+                    ytcfg,
+                };
             }
             throw new Error("Could not get challenge info");
         } catch (e) {
@@ -305,98 +292,158 @@ export class SessionManager {
 
     private async generateTokenMinter(
         cacheSpec: CacheSpec,
-        potCtx: PotContext,
+        bgFetch: typeof fetch,
         webpage?: string,
-        innertubeContext?: InnertubeContext,
     ): Promise<TokenMinter> {
-        const descrambledChallenge = await this.getDescrambledChallenge(
-            potCtx,
+        const challengeInfo = await this.getChallengeInfo(
+            bgFetch,
             webpage,
-            innertubeContext,
         );
 
-        const { program, globalName, interpreterHash } = descrambledChallenge;
-        const interpreterJSResponse = await potCtx.fetch(
+        const { program, globalName, interpreterHash } = challengeInfo;
+        const interpreterJSResponse = await bgFetch(
             `https://www.google.com/js/th/${interpreterHash}.js`,
         );
-        // TODO: cache js
+        // TODO: cache js as vm.Script
         const interpreterJS = await interpreterJSResponse.text();
 
-        if (interpreterJS) {
-            new Function(interpreterJS)();
-        } else throw new Error("Could not load VM");
+        if (!interpreterJS)
+            throw new Error("Could not load VM");
 
+        const dom = new JSDOM(
+            '<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>',
+            {
+                url: "https://www.youtube.com/",
+                referrer: "https://www.youtube.com/",
+                resources: { userAgent: USER_AGENT },
+                runScripts: "outside-only",
+            },
+        );
+        const wind = dom.window;
+        const ctx = dom.getInternalVMContext();
+        const smuggle: Partial<SmuggleData> = {
+            hsInfo: JSON.stringify(challengeInfo),
+            hError: Error,
+            async hcbGetIT(body: string) {
+                try {
+                    // TODO: statem, reduce args, delegate IT to client
+                    const integrityTokenResp = await bgFetch(
+                        buildURL("GenerateIT"),
+                        {
+                            method: "POST",
+                            headers: getHeaders(),
+                            body,
+                        },
+                    );
+
+                    const [
+                        integrityToken,
+                        estimatedTtlSecs,
+                        mintRefreshThreshold,
+                        websafeFallbackToken,
+                    ] = (await integrityTokenResp.json()) as [
+                        string,
+                        number,
+                        number,
+                        string,
+                    ];
+
+                    if (!integrityToken)
+                        throw new Error('no it');
+                    console.warn(integrityToken);
+                    smuggle.hsIT = atob(integrityToken
+                        .replace('-', '+')
+                        .replace('_', '/'));
+                    smuggle.hdExpiry = performance.now() + Math.min(43200, estimatedTtlSecs) * 1000;
+                    runInContext('smuggle.gcbContinue();', ctx);
+                } catch (e) {
+                    (this as SmuggleData).hcbReject(e);
+                }
+            },
+        };
+        (wind as any).smuggle = smuggle;
+
+        const cb = await new Promise((res, rej)=>{
+            smuggle.hcbResolve = res;
+            smuggle.hcbReject = rej;
+            runInContext(`
+
+            (async function ({ytcfg, globalName, program}, ijs) {
+                window.yt = {config_: ytcfg};
+                console.warn(globalThis === window, globalThis === this, globalThis === self,
+                        yt.config_ instanceof Object);
+                ijs();
+                try {
+                    const vm = globalThis[globalName];
+                    if (!vm)
+                        throw new this.hError('VM not found');
+                    if (!vm.a)
+                        throw new this.hError('VM init fn not found');
+                    const vmFns = {};
+                    const asnap = await new Promise(resolve=>vm.a(
+                        program,
+                        resolve,
+                        true,
+                        undefined,
+                        function() { },
+                        [[], []]));
+                    if (!asnap)
+                        throw new this.hError('asnap not found');
+                    this.gaWpso = [];
+                    const resp = await new Promise(resolve=>asnap(resolve, [
+                        void 0, void 0,
+                        this.gaWpso, void 0,
+                    ]));
+                    this.hcbGetIT(JSON.stringify(['O43z0dpjhgX20SCx4KAo', resp]));
+                    smuggle.gcbContinue = async function (){
+                        try {
+                            const it = new Uint8Array(
+                                [ ...this.hsIT ].map(
+                                    (char) => char.charCodeAt(0)
+                                )
+                            );
+
+                            const getm = this.gaWpso[0];
+                            if (!getm)
+                                throw new this.hError('PMD getminter');
+                            const cb = await getm(it);
+                            if (!(cb instanceof Function))
+                                throw new this.hError('APF func');
+                            this.hcbResolve((contentBinding)=>{
+                                const raw = cb(
+                                    new TextEncoder().encode(contentBinding),
+                                )
+                                if (!raw)
+                                    throw new this.hError('YNJ:Undefined');
+                                if (!(raw instanceof Uint8Array))
+                                    throw new this.hError('ODM:Invalid');
+                                return btoa(String.fromCharCode(...raw))
+                                    .replace('+', '-')
+                                    .replace('/', '_');
+                            });
+                        } catch (e) {
+                            this.hcbReject(e);
+                        }
+                    };
+                } catch(e) {
+                    this.hcbReject(e);
+                }
+            }).call(smuggle, JSON.parse(smuggle.hsInfo), ()=>{
+                ${interpreterJS}
+            });
+
+            `, ctx);
+        });
         // TODO: kill clients on timeout(?)
-        let bgClient: BotGuardClient;
-        try {
-            bgClient = await BotGuardClient.create({
-                program,
-                globalName,
-                globalObject: potCtx.globalObj,
-            });
-        } catch (e) {
-            throw new Error(`Failed to create BG client.`, { cause: e });
-        }
-        try {
-            const webPoSignalOutput: WebPoSignalOutput = [];
-            const botguardResponse = await bgClient.snapshot({
-                webPoSignalOutput,
-            });
-            // TODO: statem, reduce args, delegate IT to client
-            const integrityTokenResp = await potCtx.fetch(
-                buildURL("GenerateIT"),
-                {
-                    method: "POST",
-                    headers: getHeaders(),
-                    body: JSON.stringify([
-                        SessionManager.REQUEST_KEY,
-                        botguardResponse,
-                    ]),
-                },
-            );
-
-            const [
-                integrityToken,
-                estimatedTtlSecs,
-                mintRefreshThreshold,
-                websafeFallbackToken,
-            ] = (await integrityTokenResp.json()) as [
-                string,
-                number,
-                number,
-                string,
-            ];
-
-            const integrityTokenData = {
-                integrityToken,
-                estimatedTtlSecs,
-                mintRefreshThreshold,
-                websafeFallbackToken,
-            };
-
-            if (!integrityToken)
-                throw new Error(
-                    `Unexpected empty integrity token, response: ${JSON.stringify(integrityTokenData)}`,
-                );
-            this.logger.debug(
-                `Generated IntegrityToken: ${JSON.stringify(integrityTokenData)}`,
-            );
-
-            const tokenMinter: TokenMinter = {
-                expiry: new Date(Date.now() + estimatedTtlSecs * 1000),
-                integrityToken,
-                minter: await WebPoMinter.create(
-                    integrityTokenData,
-                    webPoSignalOutput,
-                ),
-            };
-            this._minterCache.set(cacheSpec.key, tokenMinter);
-            return tokenMinter;
-        } catch (e) {
-            throw new Error(`Failed to generate an integrity token.`, {
-                cause: e,
-            });
-        }
+        const fullSmuggle = smuggle as SmuggleData;
+        const tm: TokenMinter = {
+            expiry: fullSmuggle.hdExpiry,
+            integrityToken: fullSmuggle.hsIT,
+            minter: cb as MinterCallback,
+            dom,
+        };
+        this._minterCache.set(cacheSpec.key, tm);
+        return tm;
     }
 
     private async tryMintPOT(
@@ -405,8 +452,7 @@ export class SessionManager {
     ): Promise<YoutubeSessionData> {
         this.logger.log(`Generating POT for ${contentBinding}`);
         try {
-            const poToken =
-                await tokenMinter.minter.mintAsWebsafeString(contentBinding);
+            const poToken = await tokenMinter.minter(contentBinding);
             if (poToken) {
                 this.logger.log(`poToken: ${poToken}`);
                 const youtubeSessionData: YoutubeSessionData = {
@@ -433,7 +479,7 @@ export class SessionManager {
         proxySpec: ProxySpec,
         maxRetries: number,
         intervalMs: number,
-    ): PotContext["fetch"] {
+    ): typeof fetch {
         const { logger } = this;
         return async (url: any, options: any): Promise<any> => {
             const method = (options?.method || "GET").toUpperCase();
@@ -531,11 +577,6 @@ export class SessionManager {
 
         if (!innertubeContext) innertubeContext = innertube?.session.context;
 
-        const potCtx: PotContext = {
-            fetch: bgFetch,
-            globalObj: globalThis,
-        };
-
         if (!bypassCache) {
             if (this.youtubeSessionDataCaches) {
                 const sessionData =
@@ -550,13 +591,12 @@ export class SessionManager {
             let tokenMinter = this._minterCache.get(cacheSpec.key);
             if (tokenMinter) {
                 // Replace minter if expired
-                if (new Date() >= tokenMinter.expiry) {
+                if (performance.now() >= tokenMinter.expiry) {
                     this.logger.log("POT minter expired, getting a new one");
                     tokenMinter = await this.generateTokenMinter(
                         cacheSpec,
-                        potCtx,
+                        bgFetch,
                         webpage,
-                        innertubeContext,
                     );
                 }
                 return await this.tryMintPOT(contentBinding, tokenMinter);
@@ -565,9 +605,8 @@ export class SessionManager {
 
         const tokenMinter = await this.generateTokenMinter(
             cacheSpec,
-            potCtx,
+            bgFetch,
             webpage,
-            innertubeContext,
         );
         return await this.tryMintPOT(contentBinding, tokenMinter);
     }
