@@ -252,7 +252,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self._subproc = None
 
     def _ensure_subproc(self) -> Popen:
-        if self._subproc is None or self._subproc.poll is None:
+        if self._subproc is None or self._subproc.poll() is None:
             config_dir, cache_dir = self._script_dir('config'), self._script_dir('cache')
             os.makedirs(config_dir, exist_ok=True)
             os.makedirs(cache_dir, exist_ok=True)
