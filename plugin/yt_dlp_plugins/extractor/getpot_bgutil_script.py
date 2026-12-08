@@ -157,7 +157,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             return path
 
         # default if no arg was passed
-        default_home = self._resolve_script_path('~', 'bgutil-ytdlp-pot-provider', 'server')
+        default_home = self._resolve_script_path('~', 'yt-dlp-bgptp', 'server')
         self.logger.debug(
             f'No server_home passed, defaulting to {default_home}', once=True)
         return default_home
