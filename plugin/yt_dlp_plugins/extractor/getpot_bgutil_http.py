@@ -92,26 +92,29 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
     def is_available(self):
         return self._server_available or self._last_server_check + 60 < int(time.time())
 
-    def _real_send_req(self, req: str, request: PoTokenRequest) -> str:
+    def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         if not self._check_server_availability(request):
             raise PoTokenProviderRejectedRequest(
                 f'{self.PROVIDER_NAME} server is not available')
 
-        # used for CI check
-        self.logger.trace('Generating POT via HTTP server')
-
         try:
             return self._request_webpage(
                 request=Request(
-                    f'{self._base_url}/get_pot', data=req.encode(),
+                    f'{self._base_url}/mint', data=req,
                     headers={'Content-Type': 'application/json'},
                     extensions={'timeout': self._GETPOT_TIMEOUT},
                     proxies={'all': None}),
                 note=f'Generating a {request.context.value} PO Token for '
-                f'{request.internal_client_name} client via bgutil HTTP server').read().decode()
+                f'{request.internal_client_name} client via bgutil HTTP server').read()
         except Exception as e:
             raise PoTokenProviderError(
-                f'Error reaching POST /get_pot (caused by {e!r})')
+                f'Error reaching POST /mint (caused by {e!r})')
+
+    def _report_ctx(self, request: PoTokenRequest):
+        # used for CI check
+        self.logger.info(
+            f'Generating a {request.context.value} PO Token for '
+            f'{request.internal_client_name} client via bgutil HTTP')
 
 
 @register_preference(BgUtilHTTPPTP)

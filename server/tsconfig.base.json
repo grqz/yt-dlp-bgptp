@@ -1,0 +1,17 @@
+{
+    "compilerOptions": {
+        "incremental": true,
+        "target": "es2024",
+        "strictBindCallApply": true,
+        "strictFunctionTypes": true,
+        "strictNullChecks": true,
+        "noImplicitThis": true,
+        "noImplicitAny": true,
+        "strictPropertyInitialization": true,
+        "sourceMap": true,
+        "skipLibCheck": true,
+        "noUncheckedIndexedAccess": true,
+        "rewriteRelativeImportExtensions": true,
+        "useUnknownInCatchVariables": false
+    }
+}

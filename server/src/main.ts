@@ -1,8 +1,4 @@
-import {
-    InvalidProxyError,
-    SessionManager,
-    PoTokenRequest,
-} from "./session_manager.ts";
+import { SessionManager, PoTokenRequest } from "./session_manager.ts";
 import { strerror, VERSION } from "./utils.ts";
 import { Command } from "commander";
 import express from "express";
@@ -27,6 +23,7 @@ const program = new Command()
         collectHosts,
         [],
     )
+    .option("--config-dir <path to config>")
     .parse();
 
 const cliOptions = program.opts();
@@ -54,7 +51,7 @@ httpServer.use(express.json({ limit: "3mb" }));
 const LISTEN_ADDRESSES: (net.ListenOptions & { host: string })[] = [
     { host: "::1", ipv6Only: true },
     { host: "127.0.0.1" },
-];
+] as const;
 
 function getListenAddresses(hosts: string[]) {
     if (hosts.length === 0) return LISTEN_ADDRESSES;
@@ -106,16 +103,16 @@ async function startServer() {
 
 startServer();
 
-const sessionManager = new SessionManager();
+const sessionManager = new SessionManager(cliOptions.configDir);
 httpServer.get("/", async (request, response) => {
     response
         .status(400)
         .send(
-            "This server is not meant to be accessed directly unless you know what you're doing. Follow the README for plugin/provider setup, and yt-dlp will automatically use the provider: https://github.com/Brainicism/bgutil-ytdlp-pot-provider#readme",
+            "This server is not meant to be accessed directly unless you know what you're doing. Follow the README for plugin/provider setup, and yt-dlp will automatically use the provider: https://github.com/grqz/yt-dlp-bgptp#readme\n",
         );
 });
 
-httpServer.post("/get_pot", async (request, response) => {
+httpServer.post("/mint", async (request, response) => {
     if (!request.is("application/json")) {
         return response.status(415).send({
             error: "Content-Type must be application/json",
@@ -125,24 +122,22 @@ httpServer.post("/get_pot", async (request, response) => {
     const body = request.body || {};
 
     try {
-        response.send(
-            await sessionManager.generatePoToken(body as PoTokenRequest),
-        );
+        response.send(await sessionManager.onRequest(body as PoTokenRequest));
     } catch (e) {
         const msg = strerror(e, /*update=*/ true);
-        if (!(e instanceof InvalidProxyError)) console.error(e.stack);
-        response.status(e instanceof InvalidProxyError ? 400 : 500).send({
+        console.error(e.stack);
+        response.status(500).send({
             error: msg,
         });
     }
 });
 
-httpServer.post("/invalidate_caches", async (request, response) => {
-    sessionManager.invalidateCaches();
+httpServer.post("/clearCache", async (request, response) => {
+    sessionManager.invalidateCache();
     response.status(204).send();
 });
 
-httpServer.post("/invalidate_it", async (request, response) => {
+httpServer.post("/itInv", async (request, response) => {
     sessionManager.invalidateIT();
     response.status(204).send();
 });
@@ -151,10 +146,24 @@ httpServer.get("/ping", async (request, response) => {
     response.send({
         server_uptime: process.uptime(),
         version: VERSION,
+        status: sessionManager.status,
     });
 });
 
-httpServer.get("/minter_cache", async (request, response) => {
-    console.debug(sessionManager.minterCache);
-    response.send(Array.from(sessionManager.minterCache.keys()));
+httpServer.get("/vmsCached", async (request, response) => {
+    response.send(sessionManager.vmIds());
+});
+
+httpServer.get("/genVisitorData", async (request, response) => {
+    try {
+        response.send({
+            visitorData: await sessionManager.getVisitorData(),
+        });
+    } catch (e) {
+        const msg = strerror(e, /*update=*/ true);
+        console.error(e.stack);
+        response.status(500).send({
+            error: msg,
+        });
+    }
 });

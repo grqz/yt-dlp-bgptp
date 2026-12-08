@@ -8,7 +8,6 @@
     "npm:@types/node@^26.6.11": "26.6.11",
     "npm:@typescript-eslint/parser@^8.74.0": "8.74.0_eslint@10.16.0_typescript@6.0.3",
     "npm:axios@^1.22.0": "1.22.0",
-    "npm:bgutils-js@^4.0.3": "4.0.3",
     "npm:canvas@^3.2.3": "3.2.3",
     "npm:commander@^15.1.0": "15.1.0",
     "npm:eslint-config-prettier@^10.1.9": "10.1.9_eslint@10.16.0",
@@ -791,11 +790,8 @@
     "base64-js@1.5.1": {
       "integrity": "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA=="
     },
-    "basic-ftp@6.2.1": {
-      "integrity": "sha512-bK67isD+lKq46AU8vNtjvMaT2ZqAOAmNCbxUHlFBRD4k15NWxyEjmaKtZPlgce58So4BNTjITGQOVTjL9y0ECA=="
-    },
-    "bgutils-js@4.0.3": {
-      "integrity": "sha512-nvhrzqRYqFcC3AJbf1fENc/jzyMk95wH9UC9ruQzTZCq+itYWuHi2a9leK/bC1lLfi+R4a28wJZxpD5KiTFf+w=="
+    "basic-ftp@6.2.6": {
+      "integrity": "sha512-0EjZCaodOz6yiokv2JA1VyKGNdGxULZ+GGlPgG9tm4d+T/bHtX1hUch8CumDneBfpIbiSdn7TaCGwpM+gwsOlw=="
     },
     "bidi-js@1.1.0": {
       "integrity": "sha512-fX1Onk0tdVPC7obPWB5EbJ1z7NVhLq4m2xZLq2YXBkxzMXIGRpNMU88n0EPgWseKl12J7zXs7qrDxPK4sRs2fg==",
@@ -2127,7 +2123,6 @@
         "npm:@types/node@^26.6.11",
         "npm:@typescript-eslint/parser@^8.74.0",
         "npm:axios@^1.22.0",
-        "npm:bgutils-js@^4.0.3",
         "npm:canvas@^3.2.3",
         "npm:commander@^15.1.0",
         "npm:eslint-config-prettier@^10.1.9",
@@ -2143,10 +2138,7 @@
         "npm:typescript-eslint@^8.74.0",
         "npm:typescript@^6.0.3",
         "npm:youtubei.js@^18.3.0"
-      ],
-      "overrides": {
-        "basic-ftp": "6.2.1"
-      }
+      ]
     }
   }
 }

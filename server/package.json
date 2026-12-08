@@ -1,6 +1,6 @@
 {
-    "name": "bgutil-ytdlp-pot-provider",
-    "description": "Proof-of-origin token provider and plugin for yt-dlp, using bgutils",
+    "name": "yt-dlp-bgptp",
+    "description": "Next-generation proof-of-origin token provider and plugin for yt-dlp",
     "license": "GPL-3.0-only",
     "type": "module",
     "contributors": [
@@ -9,7 +9,8 @@
             "email": "brainicism@gmail.com"
         },
         {
-            "name": "grqz"
+            "name": "grqz",
+            "email": "grqz.dev@proton.me"
         }
     ],
     "engines": {
@@ -19,12 +20,11 @@
     "version": "2.0.2",
     "scripts": {
         "lint": "npx eslint --max-warnings=0 src/",
-        "lint-fix": "npx eslint --fix --max-warnings=0 src/",
-        "format": "npx prettier --write 'src/**/*.{js,ts}'"
+        "lint-fix": "npx eslint --fix --max-warnings=0 src/ vmsrc/",
+        "format": "npx prettier --write '{src,vmsrc}/**/*.{js,ts}'"
     },
     "dependencies": {
         "axios": "^1.22.0",
-        "bgutils-js": "^4.0.3",
         "canvas": "^3.2.3",
         "commander": "^15.1.0",
         "express": "^5.3.0",
@@ -48,9 +48,6 @@
         "swc-node": "^1.0.0",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.74.0"
-    },
-    "overrides": {
-        "basic-ftp": "6.2.1"
     },
     "allowScripts": {
         "canvas@3.2.3": true,

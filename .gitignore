@@ -1,6 +1,8 @@
 build/
+vmbuild/
 node_modules/
 tsconfig.tsbuildinfo
+tsconfig.vm.tsbuildinfo
 
 dist/
 __pycache__/

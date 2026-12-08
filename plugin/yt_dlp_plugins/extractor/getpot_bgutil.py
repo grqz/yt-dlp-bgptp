@@ -3,12 +3,14 @@ from __future__ import annotations
 __version__ = '2.0.2'
 
 import abc
+import hashlib
 import json
 import os
+import re
+import secrets
 from typing import TypeVar
 
 from yt_dlp.extractor.youtube.pot.provider import (
-    ExternalRequestFeature,
     PoTokenContext,
     PoTokenProvider,
     PoTokenProviderError,
@@ -17,23 +19,16 @@ from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenResponse,
 )
 from yt_dlp.extractor.youtube.pot.utils import WEBPO_CLIENTS, get_webpo_content_binding
+from yt_dlp.networking.common import Request
+from yt_dlp.utils.traversal import traverse_obj
 
 T = TypeVar('T')
 
 
 class BgUtilPTPBase(PoTokenProvider, abc.ABC):
     PROVIDER_VERSION = __version__
-    BUG_REPORT_LOCATION = 'https://github.com/Brainicism/bgutil-ytdlp-pot-provider/issues'
-    _SUPPORTED_EXTERNAL_REQUEST_FEATURES = (
-        ExternalRequestFeature.PROXY_SCHEME_HTTP,
-        ExternalRequestFeature.PROXY_SCHEME_HTTPS,
-        ExternalRequestFeature.PROXY_SCHEME_SOCKS4,
-        ExternalRequestFeature.PROXY_SCHEME_SOCKS4A,
-        ExternalRequestFeature.PROXY_SCHEME_SOCKS5,
-        ExternalRequestFeature.PROXY_SCHEME_SOCKS5H,
-        ExternalRequestFeature.SOURCE_ADDRESS,
-        ExternalRequestFeature.DISABLE_TLS_VERIFICATION,
-    )
+    BUG_REPORT_LOCATION = 'https://github.com/grqz/yt-dlp-bgptp/issues'
+    _SUPPORTED_EXTERNAL_REQUEST_FEATURES = None
     _SUPPORTED_CLIENTS = WEBPO_CLIENTS
     _SUPPORTED_CONTEXTS = (
         PoTokenContext.GVS,
@@ -41,6 +36,8 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
         PoTokenContext.SUBS,
     )
     _GETPOT_TIMEOUT = 20.0
+    # hardcoded API key that has been used by youtube for years
+    REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo'
 
     def _info_and_raise(self, msg, raise_from=None):
         self.logger.info(msg)
@@ -63,9 +60,6 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
     def _script_path_provided(self) -> str | None:
         if server_home := self._script_config_arg('server_home'):
             return self._resolve_script_path(server_home)
-
-        if script_path := self._script_config_arg('script_path'):
-            return self._resolve_script_path(script_path, os.pardir, os.pardir)
 
         return None
 
@@ -91,45 +85,98 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
         self,
         request: PoTokenRequest,
     ) -> PoTokenResponse:
+        content_binding, _ = get_webpo_content_binding(request)
+        if content_binding is None:
+            raise PoTokenProviderRejectedRequest('Could not get WebPO content binding')
+
         webpage = request.video_webpage
-        if not webpage and request.internal_client_name == 'web_music':
-            self._warn_and_raise(
-                'BotGuard challenges could not be obtained from the webpage, '
-                'a PO Token cannot be generated because InnerTube challenges '
-                'are currently broken for the web_music client. ')
+        if not webpage:
+            if False and request.internal_client_name == 'web_music':  # TODO: test?
+                self._warn_and_raise(
+                    'BotGuard challenges could not be obtained from the webpage, '
+                    'a PO Token cannot be generated because InnerTube challenges '
+                    'are currently broken for the web_music client. ')
+            else:
+                webpage = self._request_webpage(
+                    Request('https://www.youtube.com'),
+                    pot_request=request).read().decode()
 
-        req_obj = {
-            'contentBinding': get_webpo_content_binding(request)[0],
+        r_host = traverse_obj(request.innertube_context, ('client', 'remoteHost'))
+        vm_id = hashlib.sha384(json.dumps([
+            r_host,
+            request.request_source_address,
+            request.request_proxy,
+        ]).encode()).hexdigest() if r_host else secrets.token_hex(48)
+
+        self._report_ctx(request)
+        req = {
+            'vmId': vm_id,
+            'contentBinding': content_binding,
             'webpage': webpage,
-            'proxy': request.request_proxy,
             'bypassCache': request.bypass_cache,
-            'sourceAddress': request.request_source_address,
-            'disableTlsVerification': not request.request_verify_tls,
-            'innertubeContext': request.innertube_context,
         }
-        req = json.dumps(req_obj)
 
-        self.logger.trace(f'sending request of length {len(req)} bytes')
-        filtered = {k: v for k, v in req_obj.items() if v and k not in {'webpage', 'innertubeContext'}}
+        dbg_resps = []
+        for i in range(2):
+            resp = self._send_req(req, request)
+            dbg_resps.append(resp)
+
+            if error_msg := resp.get('error'):
+                raise PoTokenProviderError('server reported ' + error_msg)
+            if pot := resp.get('poToken'):
+                if re.fullmatch(r'[a-zA-Z0-9_\-]+={,2}', pot) is None:
+                    raise PoTokenProviderError(f'poToken {pot} is not url safe')
+                return PoTokenResponse(po_token=pot)
+            if not i:
+                if snap := resp.get('snapshot'):
+                    req.update(self._generate_it(request, snap))
+                req.pop('bypassCache')
+        raise PoTokenProviderError(
+            f'Did not get a poToken in two iterations. '
+            f'Responses: {dbg_resps}')
+
+    def _generate_it(self, request: PoTokenRequest, snapshot: str) -> dict[str, str | int]:
+        resp = self._request_webpage(Request(
+            'https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT',
+            data=json.dumps([self.REQUEST_KEY, snapshot]).encode(),
+            headers={
+                'Content-Type': 'application/json+protobuf',
+                'X-Goog-Api-Key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
+                'X-User-Agent': 'grpc-web-javascript/0.1',
+            }), request, note='Generating an integrity token').read()
+        jresp = json.loads(resp)
+        if jresp[0] is None:
+            raise PoTokenProviderError('Got null integrityToken')
+        return {
+            'integrityToken': jresp[0],
+            'itTtlSec': jresp[1],
+        }
+
+    def _send_req(
+        self,
+        req: dict[str, str | bool | None],
+        request: PoTokenRequest,
+    ) -> dict[str, str | int]:
+        filtered = {k: v for k, v in req.items() if v and k != 'webpage'}
         self.logger.trace(f'filtered request: {filtered}')
-        raw_resp = self._real_send_req(req, request)
+        req_bytes = json.dumps(req).encode()
+        self.logger.trace(f'sending request of length {len(req_bytes)} bytes')
+        raw_resp = self._real_send_req(req_bytes, request).decode()
         try:
             resp = json.loads(raw_resp)
         except json.JSONDecodeError as e:
             raise PoTokenProviderError(
                 f'Error parsing response JSON (caused by {e!r}). '
                 f'response = {raw_resp}')
-
-        if error_msg := resp.get('error'):
-            raise PoTokenProviderError(error_msg)
-        if pot := resp.get('poToken'):
-            return PoTokenResponse(po_token=pot)
-        raise PoTokenProviderError(
-            f'Did not get a poToken. Response: {resp}')
+        self.logger.trace(f'got response: {resp}')
+        return resp
 
     @abc.abstractmethod
-    def _real_send_req(self, req: str, request: PoTokenRequest) -> str:
+    def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         raise NotImplementedError
+
+    def _report_ctx(self, request: PoTokenRequest):
+        pass
 
 
 __all__ = ['__version__']
