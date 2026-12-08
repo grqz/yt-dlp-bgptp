@@ -169,35 +169,6 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
         return self._resolve_script_path('~', f'.{dir_type}', 'yt-dlp-bgptp')
 
-    def _ensure_subproc(self) -> Popen:
-        if self._subproc is None:
-            config_dir, cache_dir = self._script_dir('config'), self._script_dir('cache')
-            os.makedirs(config_dir, exist_ok=True)
-            os.makedirs(cache_dir, exist_ok=True)
-
-            self._subproc = Popen([
-                self._jsrt_path,
-                *self._jsrt_args(reads=(
-                    os.path.join(self._server_home, 'vmbuild'),
-                    config_dir,
-                    cache_dir,
-                ), writes=(
-                    cache_dir,
-                )),
-                self._script_path,
-                '--config-dir', config_dir,
-                '--cache-dir', cache_dir,
-            ], env=self._jsrt_envs(),
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE).__enter__()
-            self._check_version(self._subproc.stdout.readline().strip().decode(), name='script')
-        return self._subproc
-
-    def close(self):
-        if self._subproc:
-            self.logger.trace('shutting down subprocess')
-            self._subproc.__exit__(None, None, None)
-            self._subproc = None
-
     def is_available(self) -> bool:
         return self._check_script(self._script_path)
 
@@ -248,18 +219,64 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         self._ensure_subproc()
         return True
 
-    def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
-        assert b'\n' not in req, 'serialised request contains the newline character'
-        subproc = self._ensure_subproc()
-        subproc.stdin.write(req + b'\n')
-        subproc.stdin.flush()
-        return subproc.stdout.readline().strip()
-
     def _report_ctx(self, request: PoTokenRequest):
         # used for CI check
         self.logger.info(
             f'Generating a {request.context.value} PO Token for '
             f'{request.internal_client_name} client via bgutil script')
+
+    def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
+        assert b'\n' not in req, 'serialised request contains the newline character'
+        for i in range(2):
+            subproc = self._ensure_subproc()
+            try:
+                subproc.stdin.write(req + b'\n')
+                subproc.stdin.flush()
+                resp = subproc.stdout.readline().strip()
+                if not resp:
+                    raise BrokenPipeError('reached script EOF')
+                return resp
+            except (BrokenPipeError, OSError):
+                # TODO: properly handle SIGINT
+                self._shutdown_subproc(kill=True)
+                if i:
+                    raise
+        assert False, 'unreachable'
+
+    def _shutdown_subproc(self, kill=False):
+        if self._subproc:
+            if kill:
+                self._subproc.kill()
+            self.logger.trace('shutting down subprocess')
+            self._subproc.__exit__(None, None, None)
+            self._subproc = None
+
+    def _ensure_subproc(self) -> Popen:
+        if self._subproc is None or self._subproc.poll is None:
+            config_dir, cache_dir = self._script_dir('config'), self._script_dir('cache')
+            os.makedirs(config_dir, exist_ok=True)
+            os.makedirs(cache_dir, exist_ok=True)
+
+            self.logger.trace('starting subprocess')
+            self._subproc = Popen([
+                self._jsrt_path,
+                *self._jsrt_args(reads=(
+                    os.path.join(self._server_home, 'vmbuild'),
+                    config_dir,
+                    cache_dir,
+                ), writes=(
+                    cache_dir,
+                )),
+                self._script_path,
+                '--config-dir', config_dir,
+                '--cache-dir', cache_dir,
+            ], env=self._jsrt_envs(),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE).__enter__()
+            self._check_version(self._subproc.stdout.readline().strip().decode(), name='script')
+        return self._subproc
+
+    def close(self):
+        self._shutdown_subproc()
 
 
 @register_provider

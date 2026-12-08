@@ -78,6 +78,7 @@ const options = program.opts();
             console.log(JSON.stringify(response));
         }
     } finally {
+        sessionManager.close();
         if (cacheFile) {
             try {
                 sessionManager.cleanupStaticCache();
@@ -91,5 +92,4 @@ const options = program.opts();
             }
         }
     }
-    sessionManager.close();
 })();
