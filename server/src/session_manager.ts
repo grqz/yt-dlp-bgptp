@@ -5,7 +5,7 @@ import { ProxyAgent } from "proxy-agent";
 import { JSDOM } from "jsdom";
 import { Innertube } from "youtubei.js";
 import { Script } from "node:vm";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { strerror } from "./utils.ts";
@@ -379,6 +379,7 @@ export class SessionManager {
     private cfgFromFile(configDir: string | undefined): SessionManagerConfig {
         if (!configDir) return {};
         const configFile = resolvePath(configDir, "config.json5");
+        if (!existsSync(configFile)) return {}
         return JSON5.parse(readFileSync(configFile).toString());
     }
 
