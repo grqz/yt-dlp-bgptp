@@ -10,8 +10,8 @@ import * as path from "node:path";
 import * as readline from "node:readline/promises";
 
 const program = new Command()
-    .option("--cache-dir <path to config>")
-    .option("--config-dir <path to cache>")
+    .option("--cache-dir <path to cache>")
+    .option("--config-dir <path to config>")
     .exitOverride();
 
 try {
@@ -29,7 +29,8 @@ const options = program.opts();
     console.log(VERSION);
 
     let cache: StaticPotCache | undefined;
-    const cacheFile = options.cacheDir && path.resolve(options.cacheDir, "static.json");
+    const cacheFile =
+        options.cacheDir && path.resolve(options.cacheDir, "static.json");
     if (cacheFile) {
         cache = {};
         try {
@@ -82,9 +83,7 @@ const options = program.opts();
                 sessionManager.cleanupStaticCache();
                 fs.writeFileSync(
                     cacheFile,
-                    JSON.stringify(
-                        sessionManager.staticCache,
-                    ),
+                    JSON.stringify(sessionManager.staticCache),
                     "utf8",
                 );
             } catch (e) {

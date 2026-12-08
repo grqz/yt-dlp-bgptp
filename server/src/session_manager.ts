@@ -74,10 +74,10 @@ type PotResp<state> = Extract<PoTokenResponse, { state: state }>;
 class TokenMinter {
     private static readonly bg = new Script(
         readFileSync(
-                resolvePath(import.meta.dirname, "..", "vmbuild", "bg.js"),
-            )
-            .toString(),
-        { filename: "bg.js" });
+            resolvePath(import.meta.dirname, "..", "vmbuild", "bg.js"),
+        ).toString(),
+        { filename: "bg.js" },
+    );
 
     private readonly snapshot: PromiseWithResolvers<string>;
     private readonly minter: PromiseWithResolvers<MinterCallback>;
@@ -113,8 +113,10 @@ class TokenMinter {
 
         const ctx = this.dom.getInternalVMContext();
 
-        this.wrapGuestError(()=>{
-            TokenMinter.bg.runInContext(ctx, { timeout: 3000 }).call(this.smuggle);
+        this.wrapGuestError(() => {
+            TokenMinter.bg
+                .runInContext(ctx, { timeout: 3000 })
+                .call(this.smuggle);
             chInfo.interpreter.runInContext(ctx, { timeout: 5000 });
         });
     }
@@ -128,7 +130,7 @@ class TokenMinter {
         return this.t.state;
     }
 
-    private async wrapGuestError<T>(cb: ()=>T) {
+    private async wrapGuestError<T>(cb: () => T) {
         try {
             return await cb();
         } catch (e) {
@@ -156,7 +158,7 @@ class TokenMinter {
     ): Promise<PotResp<MinterState.NeedsIntegrityToken>> {
         this.as<MinterState.Uninitialised>();
 
-        const snapshot = await this.wrapGuestError(async ()=>{
+        const snapshot = await this.wrapGuestError(async () => {
             this.smuggle.gcbBg();
             return await this.snapshot.promise;
         });
@@ -180,12 +182,10 @@ class TokenMinter {
         this.as<MinterState.NeedsIntegrityToken>();
 
         logger.warn(integrityToken);
-        const hsIT = atob(
-            integrityToken.replace(/-/g, "+").replace(/_/g, "/"),
-        );
+        const hsIT = atob(integrityToken.replace(/-/g, "+").replace(/_/g, "/"));
         this.expiry = expiry;
 
-        const minter = await this.wrapGuestError(async ()=>{
+        const minter = await this.wrapGuestError(async () => {
             this.smuggle.gcbContinue(hsIT);
             return await this.minter.promise;
         });
@@ -217,26 +217,20 @@ class LRUCache<T> {
     private readonly map = new Map<string, T>();
     public constructor(
         public readonly capacity: number,
-        public readonly deletor?: (
-            this: LRUCache<T>,
-            elem: T,
-        ) => void,
+        public readonly deletor?: (this: LRUCache<T>, elem: T) => void,
     ) {
         if (capacity < 0) throw new Error("negative capacity is not allowed");
     }
 
     public clear(): void {
-        if (this.deletor)
-            for (const v of this.map.values())
-                this.deletor(v);
+        if (this.deletor) for (const v of this.map.values()) this.deletor(v);
         this.map.clear();
     }
 
     public delete(key: string): boolean {
         if (this.deletor) {
             const v = this.map.get(key);
-            if (v)
-                this.deletor(v);
+            if (v) this.deletor(v);
         }
         return this.map.delete(key);
     }
@@ -250,8 +244,7 @@ class LRUCache<T> {
     }
 
     public set<U extends T>(key: string, value: U): U {
-        if (this.capacity)
-            this.map.set(key, value);
+        if (this.capacity) this.map.set(key, value);
         if (this.map.size <= this.capacity) return value;
 
         if (this.deletor) {
@@ -273,11 +266,13 @@ class LRUCache<T> {
         return Array.from(this.map.keys());
     }
 
-    public forEach(callback: (value: T, key: string, map: this) => void, thisArg?: any): void {
-        this.map.forEach((v, k)=>callback.call(thisArg, v, k, this));
+    public forEach(
+        callback: (value: T, key: string, map: this) => void,
+        thisArg?: any,
+    ): void {
+        this.map.forEach((v, k) => callback.call(thisArg, v, k, this));
     }
 }
-
 
 type SessionStatistics = Partial<
     Record<
@@ -332,31 +327,31 @@ class Logger {
 }
 
 export type ProxyConfig = {
-    proxy?: string,
-    sourceAddress?: string,
-    disableTlsVerification?: boolean,
+    proxy?: string;
+    sourceAddress?: string;
+    disableTlsVerification?: boolean;
 };
 
 export type CoreConfig = {
-    staticCacheTtlMs: number,
-    minterMaxTtlMs: number,
-    doCheckInterpreterHash: boolean,
-    interpreterOverrideDir: string | null,
-    doLoadInterpFromNetwork: boolean,
-    minterInitialTtlMs: number,
-    doStealIntegrityToken: boolean,
+    staticCacheTtlMs: number;
+    minterMaxTtlMs: number;
+    doCheckInterpreterHash: boolean;
+    interpreterOverrideDir: string | null;
+    doLoadInterpFromNetwork: boolean;
+    minterInitialTtlMs: number;
+    doStealIntegrityToken: boolean;
 };
 
 export type SessionManagerConfig = {
-    core?: Partial<CoreConfig>,
-    proxy?: ProxyConfig,
-    fetchRetries?: number,
-    fetchRetryInterval?: number,
-    useHttp2?: boolean,
-    pruneIntervalMs?: number | null,
-    verbose?: boolean,
-    minterLruCapacity?: number,
-    scriptLruCapacity?: number,
+    core?: Partial<CoreConfig>;
+    proxy?: ProxyConfig;
+    fetchRetries?: number;
+    fetchRetryInterval?: number;
+    useHttp2?: boolean;
+    pruneIntervalMs?: number | null;
+    verbose?: boolean;
+    minterLruCapacity?: number;
+    scriptLruCapacity?: number;
 };
 
 export class SessionManager {
@@ -372,18 +367,17 @@ export class SessionManager {
     private _minterCache;
     private _scriptCache;
     private itCache = {
-        integrityToken: '',
+        integrityToken: "",
         expiry: -1,
     };
     private config: CoreConfig;
     private logger: Logger;
     private bgFetch: typeof fetch;
-    private counter = new Counter;
+    private counter = new Counter();
     private pruneIntervalTimer;
 
     private cfgFromFile(configDir: string | undefined): SessionManagerConfig {
-        if (!configDir)
-            return {};
+        if (!configDir) return {};
         const configFile = resolvePath(configDir, "config.json5");
         return JSON5.parse(readFileSync(configFile).toString());
     }
@@ -420,12 +414,21 @@ export class SessionManager {
             doLoadInterpFromNetwork,
             minterInitialTtlMs,
             doStealIntegrityToken,
-        }
-        this.bgFetch = this.getFetch(proxy, fetchRetries, fetchRetryInterval, useHttp2);
+        };
+        this.bgFetch = this.getFetch(
+            proxy,
+            fetchRetries,
+            fetchRetryInterval,
+            useHttp2,
+        );
         if (pruneIntervalMs !== null)
-            this.pruneIntervalTimer = setInterval(()=>this.autoPrune(), pruneIntervalMs);
-        this._minterCache = new LRUCache<TokenMinter>(minterLruCapacity, (minter) =>
-            minter.delete(),
+            this.pruneIntervalTimer = setInterval(
+                () => this.autoPrune(),
+                pruneIntervalMs,
+            );
+        this._minterCache = new LRUCache<TokenMinter>(
+            minterLruCapacity,
+            (minter) => minter.delete(),
         );
         this._scriptCache = new LRUCache<Script>(scriptLruCapacity);
     }
@@ -452,9 +455,8 @@ export class SessionManager {
     public autoPrune() {
         this.counter.inc("autoPrune");
         const now = performance.now();
-        this._minterCache.forEach((v, k)=>{
-            if (now > v.expiry)
-                this._minterCache.delete(k);
+        this._minterCache.forEach((v, k) => {
+            if (now > v.expiry) this._minterCache.delete(k);
         });
     }
 
@@ -481,16 +483,18 @@ export class SessionManager {
         };
     }
 
-    private async fetchScriptText(
-        interpreterHash: string,
-    ): Promise<string> {
+    private async fetchScriptText(interpreterHash: string): Promise<string> {
         const filename = `${interpreterHash}.js`;
         if (this.config.interpreterOverrideDir) {
             try {
-                const buf = await readFile(resolvePath(this.config.interpreterOverrideDir, filename));
+                const buf = await readFile(
+                    resolvePath(this.config.interpreterOverrideDir, filename),
+                );
                 return buf.toString();
             } catch (e) {
-                this.logger.debug(`Failed to read interpreter override file ${filename} (${e}).`);
+                this.logger.debug(
+                    `Failed to read interpreter override file ${filename} (${e}).`,
+                );
             }
         }
         if (this.config.doLoadInterpFromNetwork) {
@@ -499,7 +503,9 @@ export class SessionManager {
             );
             return await interpreterJSResponse.text();
         }
-        throw new Error("Could not get interpreter JS via either network or local override");
+        throw new Error(
+            "Could not get interpreter JS via either network or local override",
+        );
     }
 
     private async getChallengeInfo(
@@ -531,7 +537,8 @@ export class SessionManager {
                 interpreter = this._scriptCache.get(interpreterHash);
 
             if (interpreter === undefined) {
-                const interpreterJS = await this.fetchScriptText(interpreterHash);
+                const interpreterJS =
+                    await this.fetchScriptText(interpreterHash);
                 if (!interpreterJS) throw new Error("js source empty");
 
                 if (this.config.doCheckInterpreterHash) {
@@ -540,7 +547,7 @@ export class SessionManager {
                             "SHA-256",
                             new TextEncoder().encode(interpreterJS),
                         ),
-                    ).toString("base64url");  // this strips the padding
+                    ).toString("base64url"); // this strips the padding
                     if (myHash !== interpreterHash)
                         throw new Error(
                             `interpreter js hash check failed! got ${myHash}, expected ${interpreterHash}`,
@@ -569,8 +576,7 @@ export class SessionManager {
         disableTlsVerification,
     }: ProxyConfig): Agent | undefined {
         let ipFamily: number | undefined = undefined;
-        if (sourceAddress)
-            ipFamily = sourceAddress?.includes(":") ? 6 : 4;
+        if (sourceAddress) ipFamily = sourceAddress?.includes(":") ? 6 : 4;
         let proxyUrl: URL | undefined;
         if (proxy) {
             // Normalize and sanitize the proxy URL
@@ -586,7 +592,9 @@ export class SessionManager {
                     });
                 }
             }
-            if (!SessionManager.SUPPORTED_PROXY_PROTOCOLS.has(proxyUrl.protocol)) {
+            if (
+                !SessionManager.SUPPORTED_PROXY_PROTOCOLS.has(proxyUrl.protocol)
+            ) {
                 throw new Error(
                     `Unsupported proxy protocol: ${proxyUrl.protocol}`,
                 );
@@ -622,7 +630,6 @@ export class SessionManager {
             });
         }
     }
-
 
     private getFetch(
         proxy: ProxyConfig,
@@ -720,10 +727,7 @@ export class SessionManager {
                     this._minterCache.set(
                         vmId,
                         (tokenMinter = new TokenMinter(
-                            await this.getChallengeInfo(
-                                webpage,
-                                bypassCache,
-                            ),
+                            await this.getChallengeInfo(webpage, bypassCache),
                         )),
                     );
                     this.counter.inc("challengesExecuted");
@@ -733,14 +737,17 @@ export class SessionManager {
 
                 if (tokenMinter.state === MinterState.NeedsIntegrityToken) {
                     let itTtlMs = this.config.minterMaxTtlMs;
-                    if (typeof itTtlSec === 'number')
-                        itTtlMs = Math.min(this.config.minterMaxTtlMs, itTtlSec * 1000);
+                    if (typeof itTtlSec === "number")
+                        itTtlMs = Math.min(
+                            this.config.minterMaxTtlMs,
+                            itTtlSec * 1000,
+                        );
                     let expiry = now + itTtlMs;
 
                     if (!integrityToken) {
                         if (bypassCache || now > this.itCache.expiry)
                             break statem;
-                        ({integrityToken, expiry} = this.itCache);
+                        ({ integrityToken, expiry } = this.itCache);
                     }
                     workDone = true;
 
@@ -754,14 +761,16 @@ export class SessionManager {
 
                     // if onIntegrityToken succeeded, the token is valid
                     // in this case, we could steal the token as ITs are global
-                    if (this.config.doStealIntegrityToken && tokenMinter.expiry > this.itCache.expiry) {
+                    if (
+                        this.config.doStealIntegrityToken &&
+                        tokenMinter.expiry > this.itCache.expiry
+                    ) {
                         this.counter.inc("integrityTokensStolen");
                         this.itCache = {
                             integrityToken,
                             expiry,
                         };
                     }
-
                 }
 
                 if (tokenMinter.state === MinterState.MinterAvailable) {

@@ -7,7 +7,6 @@ import re
 import subprocess
 import sys
 import sysconfig
-from collections.abc import Iterable
 
 from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenProviderError,
@@ -177,18 +176,18 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             os.makedirs(cache_dir, exist_ok=True)
 
             self._subproc = Popen([
-                    self._jsrt_path,
-                    *self._jsrt_args(reads=(
-                        os.path.join(self._server_home, 'vmbuild'),
-                        config_dir,
-                        cache_dir,
-                    ), writes=(
-                        cache_dir,
-                    )),
-                    self._script_path,
-                    '--config-dir', config_dir,
-                    '--cache-dir', cache_dir,
-                ], env=self._jsrt_envs(),
+                self._jsrt_path,
+                *self._jsrt_args(reads=(
+                    os.path.join(self._server_home, 'vmbuild'),
+                    config_dir,
+                    cache_dir,
+                ), writes=(
+                    cache_dir,
+                )),
+                self._script_path,
+                '--config-dir', config_dir,
+                '--cache-dir', cache_dir,
+            ], env=self._jsrt_envs(),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE).__enter__()
             self._check_version(self._subproc.stdout.readline().strip().decode(), name='script')
         return self._subproc
@@ -283,12 +282,12 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
         node_mods_path = os.path.join(self._server_home, 'node_modules')
         return (
             '--permission', '--allow-net', '--allow-ffi',
-            *(f'--allow-fs-read={dir}' for dir in (
+            *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
                 os.path.join(self._server_home, 'build'),
             )),
-            *(f'--allow-fs-write={dir}' for dir in writes),
+            *(f'--allow-fs-write={path}' for path in writes),
         )
 
 

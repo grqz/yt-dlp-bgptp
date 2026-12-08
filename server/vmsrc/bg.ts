@@ -8,11 +8,12 @@ import type {
 
 declare global {
     var yt: { config_: YoutubeConfig };
-};
+}
 
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions -- node:vm returns the last expression
 (function (this: SmuggleData) {
-    this.goInfo = JSON.parse(this.hsInfo)
-    window.yt = {config_: this.goInfo.ytcfg};
+    this.goInfo = JSON.parse(this.hsInfo);
+    window.yt = { config_: this.goInfo.ytcfg };
     const handleErr = (e: any): Error => {
         if (e instanceof this.hError) return e;
 
@@ -28,7 +29,7 @@ declare global {
         }
     };
 
-    this.gcbBg = async function(this: SmuggleData) {
+    this.gcbBg = async function (this: SmuggleData) {
         const { globalName, program } = this.goInfo;
         try {
             const vm = (globalThis as any)[globalName];
@@ -66,8 +67,7 @@ declare global {
             );
 
             const cb = this.gaWpso[0]!.call(null, it);
-            if (!(cb instanceof Function))
-                throw new this.hError("APF func");
+            if (!(cb instanceof Function)) throw new this.hError("APF func");
             this.hcbMinterResolve((contentBinding: string): string => {
                 const raw = cb(new TextEncoder().encode(contentBinding));
                 if (!raw) throw new this.hError("YNJ:Undefined");
