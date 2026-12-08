@@ -196,6 +196,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         if self._subproc:
             self.logger.trace('shutting down subprocess')
             self._subproc.__exit__(None, None, None)
+            self._subproc = None
 
     def is_available(self) -> bool:
         return self._check_script(self._script_path)
@@ -251,6 +252,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         assert b'\n' not in req, 'serialised request contains the newline character'
         subproc = self._ensure_subproc()
         subproc.stdin.write(req + b'\n')
+        subproc.stdin.flush()
         return subproc.stdout.readline().strip()
 
     def _report_ctx(self, request: PoTokenRequest):

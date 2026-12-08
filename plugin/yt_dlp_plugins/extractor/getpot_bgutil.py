@@ -130,7 +130,7 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
             if not i:
                 if snap := resp.get('snapshot'):
                     req.update(self._generate_it(request, snap))
-                req.pop('bypassCache')
+                req.pop('bypassCache')  # the cache should've been updated
         raise PoTokenProviderError(
             f'Did not get a poToken in two iterations. '
             f'Responses: {dbg_resps}')
