@@ -62,7 +62,7 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
 
         return None
 
-    def _check_version(self, got_version, *, default='unknown', name):
+    def _check_version(self, got_version: str, *, default='unknown', name, throw=False) -> bool:
         def _major(version):
             return version.split('.', 1)[0]
 
@@ -76,9 +76,14 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
                 once=True)
 
         if not got_version or _major(got_version) != _major(self.PROVIDER_VERSION):
-            self._warn_and_raise(
+            msg = (
                 f'Plugin and {name} major versions are mismatched. '
                 f'Update both the plugin and the {name} to the same version to proceed.')
+            self.logger.warning(msg, once=True)
+            if throw:
+                raise PoTokenProviderError(msg, expected=True)
+            return False
+        return True
 
     def _real_request_pot(
         self,

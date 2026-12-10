@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        jsrt: [Deno, Node]
+        jsrt: [deno, node]
         run: [Script, NativeHTTP, DockerHTTP]
       fail-fast: false
     steps:
@@ -87,24 +87,24 @@ jobs:
           pip install --pre "yt-dlp[default]"
       - name: Install Deno
         uses: denoland/setup-deno@v2
-        if: matrix.jsrt == 'Deno'
+        if: matrix.jsrt == 'deno'
         with:
           deno-version: "2.4.3"  # minimum supported version
       - name: Install Node
         uses: actions/setup-node@v6
-        if: matrix.jsrt == 'Node'
+        if: matrix.jsrt == 'node'
         with:
           node-version: "22.0.0"  # minimum supported version
       - name: Install server (Node)
         shell: bash
-        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'Node'
+        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'node'
         run: |
           cd server
           npm ci --no-audit --no-fund
           npm run build
       - name: Install server (Deno)
         shell: bash
-        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'Deno'
+        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'deno'
         run: |
           cd server
           deno install --frozen
@@ -125,9 +125,10 @@ jobs:
       - name: Run test
         shell: bash
         env:
-          BGPTP_DENO_DOCKER: bgptp:ci-Deno
-          BGPTP_NODE_DOCKER: bgptp:ci-Node
-        run: python -m unittest -k "TestBgptp${{ matrix.run }}${{ matrix.jsrt }}"
+          BGPTP_DENO_DOCKER: bgptp:ci-deno
+          BGPTP_NODE_DOCKER: bgptp:ci-node
+          JSRT: ${{ matrix.jsrt }}
+        run: python -m unittest -k "TestBgptp${{ matrix.run }}${JSRT^}"
 
   script-method:
     if: 0

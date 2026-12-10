@@ -39,7 +39,7 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
             f'No base_url provided, defaulting to {self.DEFAULT_BASE_URL}')
         return self.DEFAULT_BASE_URL
 
-    def _check_server_availability(self, ctx: PoTokenRequest):
+    def _check_server_availability(self) -> bool:
         if self._last_server_check + 60 > time.time():
             return self._server_available
 
@@ -71,7 +71,10 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
                 f'Unknown error reaching GET /ping (caused by {e!r})', raise_from=e)
             return
         else:
-            self._check_version(response.get('version', ''), name='HTTP server')
+            version = response.get('version')
+            if not isinstance(version, str):
+                return False
+            self._check_version(version, name='HTTP server', throw=True)
             self._server_available = True
             return True
         finally:
@@ -81,7 +84,7 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
         return self._server_available or self._last_server_check + 60 < int(time.time())
 
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
-        if not self._check_server_availability(request):
+        if not self._check_server_availability():
             raise PoTokenProviderRejectedRequest(
                 f'{self.PROVIDER_NAME} server is not available')
 

@@ -215,9 +215,18 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         if not self._jsrt_path:
             return False
 
-        self._check_version(self._run_and_strip(
-            self._jsrt_path, *self._jsrt_args(), self._script_path,
-            '--version', timeout=30), name='script')
+        try:
+            version = self._run_and_strip(
+                self._jsrt_path, *self._jsrt_args(), self._script_path,
+                '--version', timeout=30)
+            if not version:
+                raise ValueError('empty output')
+        except Exception as e:
+            self.logger.warning(f'Could not get script version: {e}')
+            return False
+
+        if not self._check_version(version, name='script'):
+            return False
         return True
 
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
