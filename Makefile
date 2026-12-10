@@ -2,7 +2,7 @@ PYVENV ?= .venv
 
 .ONESHELL:
 .SHELLFLAGS = -ec
-.PHONY: fmt fmtpy fmtts ts
+.PHONY: fmt fmtpy fmtts ts docker docker_deno docker_node test
 
 fmt: fmtpy fmtts
 
@@ -20,3 +20,14 @@ ts:
 	cd server
 	npm ci
 	npm run build
+
+docker: docker_deno docker_node
+
+docker_deno:
+	docker buildx build server --load -t bgptp:deno --target server_deno
+
+docker_node:
+	docker buildx build server --load -t bgptp:node --target server_node
+
+test:
+	BGPTP_NODE_DOCKER=bgptp:node BGPTP_DENO_DOCKER=bgptp:deno python -m unittest $(if $(FILTER),-k "$(FILTER)")

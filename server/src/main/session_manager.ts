@@ -691,8 +691,20 @@ export class SessionManager {
         itTtlSec,
         bypassCache,
     }: PoTokenRequest): Promise<PoTokenResponse> {
-        this.counter.inc("mintRequests");
         this.cleanupStaticCache();
+        this.counter.inc("mintRequests");
+        if (!/^[a-f0-9]{96}$/.test(vmId))
+            return {
+                vmId,
+                state: MinterState.Uninitialised,
+                error: "Invalid vmId",
+            };
+        if (!contentBinding || typeof contentBinding !== "string")
+            return {
+                vmId,
+                state: MinterState.Uninitialised,
+                error: "Invalid contentBinding",
+            };
 
         if (!bypassCache && this.staticCache) {
             const sessionData = this.staticCache[contentBinding];
@@ -789,7 +801,7 @@ export class SessionManager {
 
             if (!workDone)
                 throw new Error(
-                    "no work done due to insufficient information provided",
+                    "No work done due to insufficient information provided",
                 );
 
             if (!tokenMinter?.state) this._minterCache.delete(vmId);

@@ -66,7 +66,71 @@ jobs:
           cache-from: type=gha
           build-args: BUILDKIT_DOCKERFILE_CHECK=error=false
 
+  unittests:
+    name: Test plugin
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        jsrt: [Deno, Node]
+        run: [Script, NativeHTTP, DockerHTTP]
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"  # keep in sync with yt-dlp's requirement
+      - name: Install plugin
+        shell: bash
+        run: |
+          cd plugin
+          pip install -e .
+          pip install --pre "yt-dlp[default]"
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        if: matrix.jsrt == 'Deno'
+        with:
+          deno-version: "2.4.3"  # minimum supported version
+      - name: Install Node
+        uses: actions/setup-node@v6
+        if: matrix.jsrt == 'Node'
+        with:
+          node-version: "22.0.0"  # minimum supported version
+      - name: Install server (Node)
+        shell: bash
+        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'Node'
+        run: |
+          cd server
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install server (Deno)
+        shell: bash
+        if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'Deno'
+        run: |
+          cd server
+          deno install --frozen
+          npm run embed
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        if: matrix.run == 'DockerHTTP'
+      - name: Build Docker image
+        uses: docker/build-push-action@v7
+        if: matrix.run == 'DockerHTTP'
+        with:
+          context: server
+          target: server_${{ matrix.jsrt }}
+          load: true
+          tags: bgptp:ci-${{ matrix.jsrt }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run test
+        shell: bash
+        env:
+          BGPTP_DENO_DOCKER: bgptp:ci-Deno
+          BGPTP_NODE_DOCKER: bgptp:ci-Node
+        run: python -m unittest -k "TestBgptp${{ matrix.run }}${{ matrix.jsrt }}"
+
   script-method:
+    if: 0
     name: Test plugin (script method)
     runs-on: ubuntu-latest
     strategy:
@@ -179,6 +243,7 @@ jobs:
           exit $exit_code
 
   server-method:
+    if: false
     name: Test plugin (server method)
     runs-on: ubuntu-latest
     strategy:

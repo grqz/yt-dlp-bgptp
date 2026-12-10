@@ -6,7 +6,6 @@ import abc
 import hashlib
 import json
 import os
-import re
 import secrets
 from typing import TypeVar
 
@@ -108,7 +107,11 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
             request.request_proxy,
         ]).encode()).hexdigest() if r_host else secrets.token_hex(48)
 
-        self._report_ctx(request)
+        # used for test
+        self.logger.info(
+            f'Generating a {request.context.value} PO Token for '
+            f'{request.internal_client_name} client')
+
         req = {
             'vmId': vm_id,
             'contentBinding': content_binding,
@@ -124,8 +127,6 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
             if error_msg := resp.get('error'):
                 raise PoTokenProviderError('server reported ' + error_msg)
             if pot := resp.get('poToken'):
-                if re.fullmatch(r'[a-zA-Z0-9_\-]+={,2}', pot) is None:
-                    raise PoTokenProviderError(f'poToken {pot} is not url safe')
                 return PoTokenResponse(po_token=pot)
             if not i:
                 if snap := resp.get('snapshot'):
@@ -174,9 +175,6 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
     @abc.abstractmethod
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         raise NotImplementedError
-
-    def _report_ctx(self, request: PoTokenRequest):
-        pass
 
 
 __all__ = ['__version__']

@@ -220,12 +220,6 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             '--version', timeout=30), name='script')
         return True
 
-    def _report_ctx(self, request: PoTokenRequest):
-        # used for CI check
-        self.logger.info(
-            f'Generating a {request.context.value} PO Token for '
-            f'{request.internal_client_name} client via bgutil script')
-
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         assert b'\n' not in req, 'serialised request contains the newline character'
         for i in range(2):

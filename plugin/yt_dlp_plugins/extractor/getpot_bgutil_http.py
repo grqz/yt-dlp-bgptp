@@ -12,7 +12,7 @@ from yt_dlp.extractor.youtube.pot.provider import (
     register_provider,
 )
 from yt_dlp.networking.common import Request
-from yt_dlp.networking.exceptions import HTTPError, TransportError
+from yt_dlp.networking.exceptions import TransportError
 
 from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
 
@@ -33,13 +33,6 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
 
         if base_url:
             return base_url
-
-        # check deprecated arg
-        deprecated_base_url = self.ie._configuration_arg(
-            ie_key='youtube', key='getpot_bgutil_baseurl', default=[None])[0]
-        if deprecated_base_url:
-            self._warn_and_raise(
-                "'youtube:getpot_bgutil_baseurl' extractor arg is deprecated, use 'youtubepot-bgutilhttp:base_url' instead")
 
         # default if no arg was passed
         self.logger.debug(
@@ -67,11 +60,6 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
                 self._warn_and_raise(
                     warning_base + f'Please make sure that the server is reachable at {self._base_url}.')
 
-            return
-        except HTTPError as e:
-            # may be an old server, don't raise
-            self.logger.warning(
-                f'HTTP Error reaching GET /ping (caused by {e!r})', once=True)
             return
         except json.JSONDecodeError as e:
             # invalid server
@@ -109,12 +97,6 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
         except Exception as e:
             raise PoTokenProviderError(
                 f'Error reaching POST /mint (caused by {e!r})')
-
-    def _report_ctx(self, request: PoTokenRequest):
-        # used for CI check
-        self.logger.info(
-            f'Generating a {request.context.value} PO Token for '
-            f'{request.internal_client_name} client via bgutil HTTP')
 
 
 @register_preference(BgUtilHTTPPTP)
