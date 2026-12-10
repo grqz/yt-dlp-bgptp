@@ -242,15 +242,14 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
                 return resp
             except (BrokenPipeError, OSError):
                 # TODO: properly handle SIGINT
-                self._shutdown_subproc(kill=True)
+                self._shutdown_subproc()
                 if i:
                     raise
         assert False, 'unreachable'
 
-    def _shutdown_subproc(self, kill=False):
+    def _shutdown_subproc(self):
         if self._subproc:
-            if kill:
-                self._subproc.kill(0.25)  # 1/eMudhra.getPrivateKey()
+            self._subproc.kill(timeout=0.25)  # 1/eMudhra.getPrivateKey()
             self.logger.trace('shutting down subprocess')
             self._subproc.__exit__(None, None, None)
             self._subproc = None
@@ -290,7 +289,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
     _SCRIPT_BASENAME = 'cli.js'
     _JSRT_NAME = 'Node.js'
     _JSRT_EXEC = 'node'
-    _JSRT_VSN_REGEX = r'^v(\S+)'
+    _JSRT_VSN_REGEX = r'^v(\d+(?:\.\d+)+)'
     _JSRT_MIN_VER = (22, 0, 0)
     _JSRT_PREF = 10
 
@@ -303,20 +302,43 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
         writes: tuple[str, ...] = (),
     ) -> typing.Iterable[str]:
         node_mods_path = os.path.join(self._server_home, 'node_modules')
-        args = [
-            '--permission',
-            *(f'--allow-fs-read={path}' for path in (
+        cmd = []
+
+        def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
+            if isinstance(ver_spec, dict):
+                _sentinel = object()
+                support = ver_spec.get(self._jsrt_version[0], _sentinel)
+                if support is _sentinel:
+                    cmd.extend(args)
+                    return True
+                elif support is not None:
+                    if not isinstance(support, tuple):
+                        support = (support, )
+                    if self._jsrt_version[1:] >= support:
+                        cmd.extend(args)
+                        return True
+            else:
+                if not isinstance(ver_spec, tuple):
+                    ver_spec = (ver_spec, )
+                if self._jsrt_version >= ver_spec:
+                    cmd.extend(args)
+                    return True
+            return False
+
+        add(25, '--allow-net')
+        add((26, 1), '--allow-ffi')
+        permission_args = (
+            '-permission',
+            *(f'-allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
                 os.path.join(self._server_home, 'build', 'main'),
             )),
-            *(f'--allow-fs-write={path}' for path in writes),
-        ]
-        if self._jsrt_version >= (26, 1, 0):
-            args.append('--allow-ffi')
-        if self._jsrt_version >= (25, 0, 0):
-            args.append('--allow-net')
-        return args
+            *(f'-allow-fs-write={path}' for path in writes),
+        )
+        if not add({22: 13, 23: 5}, *('-' + arg for arg in permission_args)):
+            cmd.extend('--experimental' + arg for arg in permission_args)
+        return cmd
 
 
 @register_provider
@@ -324,7 +346,7 @@ class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
     PROVIDER_NAME = 'bgutil:script-deno'
     _JSRT_NAME = 'Deno'
     _JSRT_EXEC = 'deno'
-    _JSRT_VSN_REGEX = r'^deno (\S+)'
+    _JSRT_VSN_REGEX = r'^deno (\d+(?:\.\d+)+)'
     _JSRT_MIN_VER = (2, 4, 3)
     _JSRT_PREF = 20
 

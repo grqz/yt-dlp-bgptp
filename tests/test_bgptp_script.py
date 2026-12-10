@@ -120,21 +120,43 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             raise unittest.SkipTest('node version too low')
         node_mods_path = SERVER_HOME / 'node_modules'
         js_dirname = SERVER_HOME / 'build' / 'main'
-        args = [
-            path,
-            '--permission',
-            *(f'--allow-fs-read={str(path)}' for path in (
+        cmd = [path]
+
+        def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
+            if isinstance(ver_spec, dict):
+                _sentinel = object()
+                support = ver_spec.get(tup[0], _sentinel)
+                if support is _sentinel:
+                    cmd.extend(args)
+                    return True
+                elif support is not None:
+                    if not isinstance(support, tuple):
+                        support = (support, )
+                    if tup[1:] >= support:
+                        cmd.extend(args)
+                        return True
+            else:
+                if not isinstance(ver_spec, tuple):
+                    ver_spec = (ver_spec, )
+                if tup >= ver_spec:
+                    cmd.extend(args)
+                    return True
+            return False
+
+        add(25, '--allow-net')
+        add((26, 1), '--allow-ffi')
+        permission_args = (
+            '-permission',
+            *(f'-allow-fs-read={str(path)}' for path in (
                 node_mods_path,
                 js_dirname,
             )),
-        ]
+        )
+        if not add({22: 13, 23: 5}, *('-' + arg for arg in permission_args)):
+            cmd.extend('--experimental' + arg for arg in permission_args)
 
-        if tup >= (26, 1, 0):
-            args.append('--allow-ffi')
-        if tup >= (25, 0, 0):
-            args.append('--allow-net')
-        args.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
-        return args
+        cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
+        return cmd
 
 
 class TestBgptpDockerHTTPNode(GetIEMixin, TestBgptpDockerHTTP):
