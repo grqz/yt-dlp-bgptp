@@ -145,15 +145,12 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
 
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
-        permission_args = (
-            '-permission',
-            *(f'-allow-fs-read={str(path)}' for path in (
-                node_mods_path,
-                js_dirname,
-            )),
-        )
-        if not add({22: 13, 23: 5}, *('-' + arg for arg in permission_args)):
-            cmd.extend('--experimental' + arg for arg in permission_args)
+        permission_args = tuple(f'--allow-fs-read={str(path)}' for path in (
+            node_mods_path,
+            js_dirname,
+        ))
+        if not add({22: 13, 23: 5}, '--permission', *permission_args):
+            cmd.extend(('--experimental-permission', *permission_args))
 
         cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
         return cmd

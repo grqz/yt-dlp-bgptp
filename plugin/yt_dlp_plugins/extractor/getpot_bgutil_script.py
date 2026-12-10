@@ -328,16 +328,15 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
         permission_args = (
-            '-permission',
-            *(f'-allow-fs-read={path}' for path in (
+            *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
                 os.path.join(self._server_home, 'build', 'main'),
             )),
-            *(f'-allow-fs-write={path}' for path in writes),
+            *(f'--allow-fs-write={path}' for path in writes),
         )
-        if not add({22: 13, 23: 5}, *('-' + arg for arg in permission_args)):
-            cmd.extend('--experimental' + arg for arg in permission_args)
+        if not add({22: 13, 23: 5}, '--permission', *permission_args):
+            cmd.extend(('--experimental-permission', *permission_args))
         return cmd
 
 
