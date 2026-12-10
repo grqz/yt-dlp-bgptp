@@ -12,6 +12,7 @@ import * as readline from "node:readline/promises";
 const program = new Command()
     .option("--cache-dir <path to cache>")
     .option("--config-dir <path to config>")
+    .option("--version")
     .exitOverride();
 
 try {
@@ -26,7 +27,7 @@ try {
 const options = program.opts();
 
 (async () => {
-    console.log(VERSION);
+    if (options.version) return console.log(VERSION);
 
     let cache: StaticPotCache | undefined;
     const cacheFile =

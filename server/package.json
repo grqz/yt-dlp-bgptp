@@ -19,9 +19,20 @@
     },
     "version": "2.0.2",
     "scripts": {
-        "lint": "npx eslint --max-warnings=0 src/",
-        "lint-fix": "npx eslint --fix --max-warnings=0 src/ vmsrc/",
-        "format": "npx prettier --write '{src,vmsrc}/**/*.{js,ts}'"
+        "lintc": "eslint --max-warnings=0 src/",
+        "lint": "eslint --fix --max-warnings=0 src/",
+        "formatc": "prettier --check 'src/**/*.ts'",
+        "format": "prettier --write 'src/**/*.ts'",
+        "lockc": "npm run buildscripts && node build/scripts/check_lockfiles.js",
+        "fmtc": "npm run lintc && npm run formatc",
+        "fmt": "npm run lint && npm run format",
+        "check": "npm run lockc && npm run fmtc",
+        "buildscripts": "tsc -p tsconfig.scripts.json",
+        "buildvm": "tsc -p tsconfig.vm.json",
+        "buildmain": "tsc",
+        "embed-vm": "npm run buildscripts && node build/scripts/embed_vmbuild.js",
+        "embed": "npm run buildvm && npm run embed-vm",
+        "build": "npm run embed && npm run buildmain"
     },
     "dependencies": {
         "axios": "^1.22.0",

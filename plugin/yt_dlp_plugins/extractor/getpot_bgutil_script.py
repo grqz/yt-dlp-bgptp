@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import sysconfig
+import typing
 
 from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenProviderError,
@@ -77,7 +78,7 @@ def _determine_runtime_path(path, basename):
 
 class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
     @staticmethod
-    def _jsrt_vsn_tup(v: str):
+    def _jsrt_vsn_tup(v: str) -> tuple[int, ...]:
         return tuple(int_or_none(x, default=0) for x in v.split('.'))
 
     def __init_subclass__(cls):
@@ -93,17 +94,17 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
     _JSRT_PREF: int
 
     @abc.abstractmethod
-    def _script_path_impl(self) -> str:
+    def _script_path_impl(self) -> typing.Iterable[str]:
         raise NotImplementedError
 
     def _jsrt_args(
         self,
         reads: tuple[str, ...] = (),
         writes: tuple[str, ...] = (),
-    ) -> tuple[str, ...]:
+    ) -> typing.Iterable[str]:
         return ()
 
-    def _jsrt_envs(self) -> dict:
+    def _jsrt_envs(self) -> dict[str, str]:
         return os.environ.copy()
 
     def _jsrt_path_impl(self) -> str | None:
@@ -112,7 +113,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self._JSRT_EXEC)
 
         try:
-            output = self._run_and_strip(jsrt_path, '--version', timeout=5.0)
+            output = self._run_and_strip(jsrt_path, '--version', timeout=5)
         except PoTokenProviderError as e:
             self.logger.debug(
                 f'Failed to check {self._JSRT_NAME} version: {e}', once=True)
@@ -128,7 +129,8 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         return None
 
     def _jsrt_has_support(self, v: str) -> bool:
-        if self._jsrt_vsn_tup(v) >= self._JSRT_MIN_VER:
+        self._jsrt_version = self._jsrt_vsn_tup(v)
+        if self._jsrt_version >= self._JSRT_MIN_VER:
             self.logger.trace(f'{self._JSRT_NAME} version: {v}')
             return True
         else:
@@ -140,7 +142,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
     @functools.cached_property
     def _script_path(self) -> str:
-        return self._script_path_impl()
+        return os.path.join(self._server_home, *self._script_path_impl())
 
     @functools.cached_property
     def _jsrt_path(self) -> str | None:
@@ -150,6 +152,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         super().__init__(*args, **kwargs)
         self._check_script = functools.cache(self._check_script_impl)
         self._subproc: Popen | None = None
+        self._jsrt_version: tuple[int, ...]
 
     @functools.cached_property
     def _server_home(self) -> str:
@@ -163,11 +166,12 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         return default_home
 
     # Follow XDG Base Directory Specification: https://specifications.freedesktop.org/basedir-spec/latest/
-    def _script_dir(self, dir_type: str) -> str:
+    @classmethod
+    def script_dir(cls, dir_type: str) -> str:
         if (xdg_cache := os.getenv(f'XDG_{dir_type.upper()}_HOME')) is not None:
-            return self._resolve_script_path(xdg_cache, 'yt-dlp-bgptp')
+            return cls._resolve_script_path(xdg_cache, 'yt-dlp-bgptp')
 
-        return self._resolve_script_path('~', f'.{dir_type}', 'yt-dlp-bgptp')
+        return cls._resolve_script_path('~', f'.{dir_type}', 'yt-dlp-bgptp')
 
     def is_available(self) -> bool:
         return self._check_script(self._script_path)
@@ -208,15 +212,12 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self.logger.debug(
                 f"Script path doesn't exist: {script_path}", once=True)
             return False
-        if os.path.basename(script_path) != self._SCRIPT_BASENAME:
-            self.logger.warning(
-                f'The script path passed in the extractor argument '
-                f'has a wrong base name, expected {self._SCRIPT_BASENAME}.', once=True)
-            return False
         if not self._jsrt_path:
             return False
 
-        self._ensure_subproc()
+        self._check_version(self._run_and_strip(
+            self._jsrt_path, *self._jsrt_args(), self._script_path,
+            '--version', timeout=30), name='script')
         return True
 
     def _report_ctx(self, request: PoTokenRequest):
@@ -255,26 +256,25 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         if self._subproc is not None and self._subproc.poll() is not None:  # terminated
             self._shutdown_subproc()
         if self._subproc is None:
-            config_dir, cache_dir = self._script_dir('config'), self._script_dir('cache')
+            config_dir, cache_dir = self.script_dir('config'), self.script_dir('cache')
             os.makedirs(config_dir, exist_ok=True)
             os.makedirs(cache_dir, exist_ok=True)
 
             self.logger.trace('starting subprocess')
-            self._subproc = Popen([
-                self._jsrt_path,
-                *self._jsrt_args(reads=(
-                    os.path.join(self._server_home, 'vmbuild'),
-                    config_dir,
-                    cache_dir,
-                ), writes=(
-                    cache_dir,
-                )),
-                self._script_path,
-                '--config-dir', config_dir,
-                '--cache-dir', cache_dir,
-            ], env=self._jsrt_envs(),
-                stdin=subprocess.PIPE, stdout=subprocess.PIPE).__enter__()
-            self._check_version(self._subproc.stdout.readline().strip().decode(), name='script')
+            self._subproc = Popen(
+                [
+                    self._jsrt_path,
+                    *self._jsrt_args(reads=(
+                        config_dir,
+                        cache_dir,
+                    ), writes=(
+                        cache_dir,
+                    )),
+                    self._script_path,
+                    '--config-dir', config_dir,
+                    '--cache-dir', cache_dir,
+                ], env=self._jsrt_envs(), stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE).__enter__()
         return self._subproc
 
     def close(self):
@@ -291,57 +291,61 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
     _JSRT_MIN_VER = (22, 0, 0)
     _JSRT_PREF = 10
 
-    def _script_path_impl(self) -> str:
-        return os.path.join(
-            self._server_home, 'build', self._SCRIPT_BASENAME)
+    def _script_path_impl(self) -> typing.Iterable[str]:
+        return 'build', 'main', 'cli.js'
 
     def _jsrt_args(
         self,
         reads: tuple[str, ...] = (),
         writes: tuple[str, ...] = (),
-    ) -> tuple[str, ...]:
+    ) -> typing.Iterable[str]:
         node_mods_path = os.path.join(self._server_home, 'node_modules')
-        return (
-            '--permission', '--allow-net', '--allow-ffi',
+        args = [
+            '--permission',
             *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
                 os.path.join(self._server_home, 'build'),
             )),
             *(f'--allow-fs-write={path}' for path in writes),
-        )
+        ]
+        if self._jsrt_version >= (26, 1, 0):
+            args.append('--allow-ffi')
+        if self._jsrt_version >= (25, 0, 0):
+            args.append('--allow-net')
+        return args
 
 
 @register_provider
 class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
     PROVIDER_NAME = 'bgutil:script-deno'
-    _SCRIPT_BASENAME = 'cli.ts'
     _JSRT_NAME = 'Deno'
     _JSRT_EXEC = 'deno'
     _JSRT_VSN_REGEX = r'^deno (\S+)'
     _JSRT_MIN_VER = (2, 4, 3)
     _JSRT_PREF = 20
 
-    def _script_path_impl(self) -> str:
-        return os.path.join(
-            self._server_home, 'src', self._SCRIPT_BASENAME)
+    def _script_path_impl(self) -> typing.Iterable[str]:
+        return 'src', 'main', 'cli.ts'
 
     def _jsrt_args(
         self,
         reads: tuple[str, ...] = (),
         writes: tuple[str, ...] = (),
-    ) -> tuple[str, ...]:
+    ) -> typing.Iterable[str]:
         def escpath(*strs: str):
             return ','.join(s.replace(',', ',,') for s in strs)
         node_mods_path = os.path.join(self._server_home, 'node_modules')
-        return (
+        args = [
             'run', '--allow-env', '--allow-net',
             f'--allow-ffi={escpath(node_mods_path)}',
-            *((f'--allow-write={escpath(*writes)}',) if writes else ()),
             f'--allow-read={escpath(*reads, node_mods_path)}',
-        )
+        ]
+        if writes:
+            args.append(f'--allow-write={escpath(*writes)}')
+        return args
 
-    def _jsrt_envs(self) -> dict:
+    def _jsrt_envs(self) -> dict[str, str]:
         return {
             **os.environ,
             'DENO_NO_PROMPT': '1',

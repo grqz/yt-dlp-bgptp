@@ -1,13 +1,13 @@
 {
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "outDir": "./build",
+        "outDir": "./build/main",
         "module": "node20",
         "moduleResolution": "node16",
-        "rootDir": "src",
+        "rootDir": "src/main",
         "paths": {
-            "commander": ["./types/commander.d.ts"]
+            "commander": ["./src/types/commander.d.ts"]
         }
     },
-    "include": ["./src/**/*", "./types/shared.d.ts"]
+    "include": ["./src/main/**/*", "./src/types/shared.d.ts"]
 }

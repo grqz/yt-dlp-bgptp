@@ -1,7 +1,10 @@
 type YoutubeConfig = Record<string, unknown>;
 export type MinterCallback = (contentBinding: string) => string;
-export type AsyncSnapshotFunc = (resolve: (snapshot: string)=>void, arg: [undefined, undefined, SmuggleData['gaWpso'], undefined])=>void;
-export type ShutdownFunc = ()=>void;
+export type AsyncSnapshotFunc = (
+    resolve: (snapshot: string) => void,
+    arg: [undefined, undefined, SmuggleData["gaWpso"], undefined],
+) => void;
+export type ShutdownFunc = () => void;
 export type SmuggleData = {
     // host
     hsInfo: string;
@@ -14,12 +17,12 @@ export type SmuggleData = {
 
     // guest
     goInfo: {
-        ytcfg: YoutubeConfig,
+        ytcfg: YoutubeConfig;
         globalName: string;
         program: string;
     };
-    gaWpso: ((it: Uint8Array)=>(contentBinding: Uint8Array)=>Uint8Array)[];
-    gcbContinue: (this: SmuggleData, hsIT: string)=>Promise<void>;
+    gaWpso: ((it: Uint8Array) => (contentBinding: Uint8Array) => Uint8Array)[];
+    gcbContinue: (this: SmuggleData, hsIT: string) => Promise<void>;
     gcbShutdown: ShutdownFunc;
-    gcbBg: (this: SmuggleData)=>Promise<void>;
+    gcbBg: (this: SmuggleData) => Promise<void>;
 };

@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { strerror } from "./utils.ts";
 import type { MinterCallback, SmuggleData } from "../types/shared.d.ts";
+import { vmScriptText } from "./generated/embed.ts";
 
 interface BGChallengeInfo {
     globalName: string;
@@ -72,12 +73,9 @@ type TokenMinterData =
 type PotResp<state> = Extract<PoTokenResponse, { state: state }>;
 
 class TokenMinter {
-    private static readonly bg = new Script(
-        readFileSync(
-            resolvePath(import.meta.dirname, "..", "vmbuild", "bg.js"),
-        ).toString(),
-        { filename: "bg.js" },
-    );
+    private static readonly bg = new Script(vmScriptText, {
+        filename: "bg.js",
+    });
 
     private readonly snapshot: PromiseWithResolvers<string>;
     private readonly minter: PromiseWithResolvers<MinterCallback>;
@@ -379,7 +377,7 @@ export class SessionManager {
     private cfgFromFile(configDir: string | undefined): SessionManagerConfig {
         if (!configDir) return {};
         const configFile = resolvePath(configDir, "config.json5");
-        if (!existsSync(configFile)) return {}
+        if (!existsSync(configFile)) return {};
         return JSON5.parse(readFileSync(configFile).toString());
     }
 

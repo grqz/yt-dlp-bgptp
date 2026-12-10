@@ -1,11 +1,10 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.33"]
 build-backend = "hatchling.build"
 
 [project]
 name = "yt-dlp-bgptp"
-dynamic = ["version"]
-readme = {file = "README.md", content-type = "text/markdown"}
+dynamic = ["version", "readme"]
 classifiers = [
   "License :: OSI Approved :: GNU General Public License v3 (GPLv3)"
 ]
@@ -16,6 +15,18 @@ maintainers = [
   { name = "grqz", email = "grqz.dev@proton.me" },
 ]
 dependencies = []
+
+[dependency-groups]
+build = [
+    "build~=1.6",
+    "hatchling~=1.33",
+]
+dev = [
+    "autopep8~=2.3",
+    "ruff~=0.17.0",
+]
+
+[tool.hatch.metadata.hooks.custom]
 
 [tool.hatch.env.default]
 installer = "uv"

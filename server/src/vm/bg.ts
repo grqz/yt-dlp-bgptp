@@ -13,7 +13,7 @@ declare global {
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- node:vm returns the last expression
 (function (this: SmuggleData) {
     this.goInfo = JSON.parse(this.hsInfo);
-    window.yt = { config_: this.goInfo.ytcfg };
+    globalThis.yt = { config_: this.goInfo.ytcfg };
     const handleErr = (e: any): Error => {
         if (e instanceof this.hError) return e;
 
