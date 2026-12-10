@@ -305,7 +305,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
             *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
-                os.path.join(self._server_home, 'build'),
+                os.path.join(self._server_home, 'build', 'main'),
             )),
             *(f'--allow-fs-write={path}' for path in writes),
         ]
