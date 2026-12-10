@@ -28,6 +28,7 @@ const options = program.opts();
 
 (async () => {
     if (options.version) return console.log(VERSION);
+    process.on('SIGINT', () => {});
 
     let cache: StaticPotCache | undefined;
     const cacheFile =

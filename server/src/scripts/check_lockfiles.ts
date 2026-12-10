@@ -2,7 +2,7 @@
 import * as path from "node:path";
 import * as fs from "node:fs";
 
-const serverHome = path.resolve(import.meta.dirname, "..");
+const serverHome = path.resolve(import.meta.dirname, "..", "..");
 
 function getDenoPkgs(lockfile: any) {
     const pkgs: Record<string, string> = {};

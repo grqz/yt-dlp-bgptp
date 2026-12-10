@@ -24,12 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install Ruff and autopep8
-        run: pip install ruff autopep8
+        run: cd plugin && pip install --group dev
       - name: Python lint check (Ruff)
-        run: ruff check --output-format=github -v plugin/
+        run: cd plugin && ruff check --output-format=github -v .
       - name: Python lint check (autopep8)
         if: always()
-        run: autopep8 --diff plugin/
+        run: cd plugin && autopep8 --diff .
       - name: Install Node
         uses: actions/setup-node@v6
         if: always()
@@ -40,13 +40,13 @@ jobs:
         run: |
           cd server
           npm ci --no-audit --no-fund
-          node scripts/check_lockfiles.ts
+          npm run lockc
       - name: Server lint check (ESlint)
         if: always()
-        run: cd server && npx eslint --max-warnings=0 src/
+        run: cd server && npm run lintc
       - name: Server format check (Prettier)
         if: always()
-        run: cd server && npx prettier --check 'src/**/*.{js,ts}'
+        run: cd server && npm run formatc
       - name: Lint Dockerfile
         uses: docker/build-push-action@v6
         if: always()

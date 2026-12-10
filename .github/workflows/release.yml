@@ -100,19 +100,9 @@ jobs:
 
       - name: Install dependencies
         run: |
+          cd plugin
           python -m pip install --upgrade pip
-          pip install build hatchling
-
-      - name: Build
-        shell: bash
-        run: |
-          printf '%s\n\n' \
-            "Official repository: <${{ github.server_url }}/${{ github.repository }}>" > ./README.md.new
-          cat ./README.md >> ./README.md.new
-          mv -f ./README.md.new ./README.md
-          cp README.md plugin/
-          cd plugin/
-          rm -rf dist/**
+          pip install --group build
           python -m build --no-isolation .
 
       - name: Publish to PyPI
