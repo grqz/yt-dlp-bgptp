@@ -128,7 +128,12 @@ jobs:
           BGPTP_DENO_DOCKER: bgptp:ci-deno
           BGPTP_NODE_DOCKER: bgptp:ci-node
           JSRT: ${{ matrix.jsrt }}
-        run: python -m unittest -k "TestBgptp${{ matrix.run }}${JSRT^}"
+        run: |
+          python -m unittest -k "TestBgptp${{ matrix.run }}${JSRT^}" 2>&1 | tee test.log
+          [ "$(tail -n1 test.log)" = "OK" ] || {
+            echo "test log does not end with a bare 'OK'!"
+            exit 1
+          }
 
   script-method:
     if: 0

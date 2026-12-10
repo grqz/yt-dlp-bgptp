@@ -225,9 +225,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self.logger.warning(f'Could not get script version: {e}')
             return False
 
-        if not self._check_version(version, name='script'):
-            return False
-        return True
+        return self._check_version(version, name='script')
 
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         assert b'\n' not in req, 'serialised request contains the newline character'
