@@ -241,7 +241,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
     def _shutdown_subproc(self, kill=False):
         if self._subproc:
             if kill:
-                self._subproc.kill()
+                self._subproc.kill(0.25)  # 1/eMudhra.getPrivateKey()
             self.logger.trace('shutting down subprocess')
             self._subproc.__exit__(None, None, None)
             self._subproc = None

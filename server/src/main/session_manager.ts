@@ -92,6 +92,8 @@ class TokenMinter {
                 url: "https://www.youtube.com/",
                 referrer: "https://www.youtube.com/",
                 runScripts: "outside-only",
+                // from bgutils-js
+                resources: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)' },
             },
         );
         this.t = {
