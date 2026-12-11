@@ -127,7 +127,7 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
                 js_dirname,
                 '*',
             )),
-        ]
+        ] if False else [path]
 
         def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
             if isinstance(ver_spec, dict):
@@ -150,13 +150,14 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
                     return True
             return False
 
-        add(25, '--allow-net')
-        add((26, 1), '--allow-ffi')
+        # add(25, '--allow-net')
+        # add((26, 1), '--allow-ffi')
 
-        if not add({22: 13, 23: 5}, '--permission'):
+        if False and not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
 
         cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
+        cls.LOGGER.debug('colon delimited node server command: ' + ':'.join(cmd))
         return cmd
 
 

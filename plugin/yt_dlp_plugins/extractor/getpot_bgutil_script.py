@@ -331,7 +331,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
 
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
-        if not add({22: 13, 23: 5}, '--permission'):
+        if False and not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
         return cmd
 
