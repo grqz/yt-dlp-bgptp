@@ -36,10 +36,10 @@
     },
     "dependencies": {
         "axios": "^1.22.0",
-        "canvas": "^3.2.3",
+        "canvas": "^3.2.5",
         "commander": "^15.1.0",
         "express": "^5.3.0",
-        "jsdom": "^29.1.1",
+        "jsdom": "^31.0.1",
         "json5": "^2.2.3",
         "proxy-agent": "^8.0.3",
         "youtubei.js": "^18.3.0"
@@ -48,20 +48,20 @@
         "@commander-js/extra-typings": "^15.1.0",
         "@eslint/js": "^10.0.1",
         "@types/express": "^5.0.6",
-        "@types/jsdom": "^28.0.3",
+        "@types/jsdom": "^30.0.0",
         "@types/node": "^26.6.11",
         "@typescript-eslint/parser": "^8.74.0",
         "eslint": "^10.16.0",
-        "eslint-config-prettier": "^10.1.9",
+        "eslint-config-prettier": "^10.2.0",
         "eslint-plugin-only-warn": "^1.2.1",
         "eslint-plugin-prettier": "^5.5.7",
         "prettier": "^3.10.2",
         "swc-node": "^1.0.0",
         "typescript": "^6.0.3",
-        "typescript-eslint": "^8.74.0"
+        "typescript-eslint": "^8.75.0"
     },
     "allowScripts": {
-        "canvas@3.2.3": true,
-        "@swc/core@1.16.22": true
+        "@swc/core@1.16.30": true,
+        "canvas@3.2.5": true
     }
 }
