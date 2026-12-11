@@ -17,7 +17,7 @@
         "node": ">=22",
         "npm": ">=9"
     },
-    "version": "2.0.2",
+    "version": "0.0.0",
     "scripts": {
         "lintc": "eslint --max-warnings=0 src/",
         "lint": "eslint --fix --max-warnings=0 src/",

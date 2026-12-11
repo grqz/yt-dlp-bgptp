@@ -1,4 +1,4 @@
-export const VERSION = "2.0.2";
+export const VERSION = "0.0.0";
 
 export function strerror(e: any, update?: boolean): string {
     const msg =
