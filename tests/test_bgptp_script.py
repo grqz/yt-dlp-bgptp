@@ -83,7 +83,7 @@ class TestBgptpNativeHTTPDeno(GetIEMixin, TestBgptpNativeHTTP):
 
         comps = re.search(r'([\d.]+)$', cls._run_subprocess(path, '-V')).group(1)
         tup = tuple(int_or_none(comp, default=0) for comp in comps.split('.'))
-        if tup < (2, 4, 3):
+        if tup < (2, 9, 8):
             raise unittest.SkipTest('deno version too low')
         escpath = str(SERVER_HOME / 'node_modules').replace(',', ',,')
         return (
@@ -120,7 +120,14 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             raise unittest.SkipTest('node version too low')
         node_mods_path = SERVER_HOME / 'node_modules'
         js_dirname = SERVER_HOME / 'build' / 'main'
-        cmd = [path]
+        cmd = [
+            path,
+            *(f'--allow-fs-read={str(path)}' for path in (
+                node_mods_path,
+                js_dirname,
+                SERVER_HOME,
+            )),
+        ]
 
         def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
             if isinstance(ver_spec, dict):
@@ -145,13 +152,9 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
 
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
-        permission_args = tuple(f'--allow-fs-read={str(path)}' for path in (
-            node_mods_path,
-            js_dirname,
-            SERVER_HOME / 'package.json',
-        ))
-        if not add({22: 13, 23: 5}, '--permission', *permission_args):
-            cmd.extend(('--experimental-permission', *permission_args))
+
+        if not add({22: 13, 23: 5}, '--permission'):
+            cmd.append('--experimental-permission')
 
         cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
         return cmd

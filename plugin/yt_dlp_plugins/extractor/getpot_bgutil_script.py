@@ -239,7 +239,6 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
                     raise BrokenPipeError('reached script EOF')
                 return resp
             except (BrokenPipeError, OSError):
-                # TODO: properly handle SIGINT
                 self._shutdown_subproc()
                 if i:
                     raise
@@ -300,7 +299,14 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
         writes: tuple[str, ...] = (),
     ) -> typing.Iterable[str]:
         node_mods_path = os.path.join(self._server_home, 'node_modules')
-        cmd = []
+        cmd = [
+            *(f'--allow-fs-read={path}' for path in (
+                *reads,
+                node_mods_path,
+                os.path.join(self._server_home, 'build', 'main'),
+            )),
+            *(f'--allow-fs-write={path}' for path in writes),
+        ]
 
         def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
             if isinstance(ver_spec, dict):
@@ -325,16 +331,8 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
 
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
-        permission_args = (
-            *(f'--allow-fs-read={path}' for path in (
-                *reads,
-                node_mods_path,
-                os.path.join(self._server_home, 'build', 'main'),
-            )),
-            *(f'--allow-fs-write={path}' for path in writes),
-        )
-        if not add({22: 13, 23: 5}, '--permission', *permission_args):
-            cmd.extend(('--experimental-permission', *permission_args))
+        if not add({22: 13, 23: 5}, '--permission'):
+            cmd.append('--experimental-permission')
         return cmd
 
 
@@ -344,7 +342,7 @@ class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
     _JSRT_NAME = 'Deno'
     _JSRT_EXEC = 'deno'
     _JSRT_VSN_REGEX = r'^deno (\d+(?:\.\d+)+)'
-    _JSRT_MIN_VER = (2, 4, 3)
+    _JSRT_MIN_VER = (2, 9, 8)
     _JSRT_PREF = 20
 
     def _script_path_impl(self) -> typing.Iterable[str]:

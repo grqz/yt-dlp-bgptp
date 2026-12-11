@@ -650,10 +650,9 @@ export class SessionManager {
                 counter.inc("fetchAttempts");
                 logger.debug(`${method} ${url}`);
                 try {
-                    const ctype =
-                        method === "POST"
-                            ? { "content-type": "application/json" }
-                            : {};
+                    const ctype = method === "POST" && {
+                        "content-type": "application/json",
+                    };
                     const axiosOpt: AxiosRequestConfig = {
                         headers: { ...ctype, ...options?.headers },
                         params: options?.params,
