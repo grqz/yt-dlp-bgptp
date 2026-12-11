@@ -125,7 +125,7 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             *(f'--allow-fs-read={str(path)}' for path in (
                 node_mods_path,
                 js_dirname,
-                SERVER_HOME,
+                '*',
             )),
         ]
 
