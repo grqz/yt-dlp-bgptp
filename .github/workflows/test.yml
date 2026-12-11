@@ -11,18 +11,13 @@ concurrency:
 
 env:
   DOCKER_BUILD_RECORD_UPLOAD: false
-  TEST_ARGS: >-
-    -vF --color always
-    --extractor-args "youtube:player-client=web,web_music,mweb;pot_trace=true;fetch_pot=always"
-    --ignore-no-formats-error
-    --js-runtimes node
 
 jobs:
   lint-format:
     name: Lint and format check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Install Ruff and autopep8
         run: cd plugin && pip install --group dev
       - name: Python lint check (Ruff)
@@ -31,7 +26,7 @@ jobs:
         if: always()
         run: cd plugin && autopep8 --diff .
       - name: Install Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         if: always()
         with:
           node-version: "22"  # minimum supported version
@@ -48,7 +43,7 @@ jobs:
         if: always()
         run: cd server && npm run formatc
       - name: Lint Dockerfile
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         if: always()
         with:
           context: server
@@ -56,7 +51,7 @@ jobs:
           call: check
           build-args: BUILDKIT_DOCKERFILE_CHECK=error=true
       - name: Generate warnings for Dockerfile
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         if: failure()
         env:
           DOCKER_BUILD_SUMMARY: false
@@ -91,7 +86,7 @@ jobs:
         with:
           deno-version: "2.9.8"  # minimum supported version
       - name: Install Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         if: matrix.jsrt == 'node'
         with:
           node-version: "22"  # minimum supported version
