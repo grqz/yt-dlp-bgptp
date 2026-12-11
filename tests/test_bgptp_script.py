@@ -125,9 +125,8 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             *(f'--allow-fs-read={str(path)}' for path in (
                 node_mods_path,
                 js_dirname,
-                '*',
             )),
-        ] if False else [path]
+        ]
 
         def add(ver_spec: dict[int, tuple[int, ...] | int | None] | int | tuple[int, ...], *args) -> bool:
             if isinstance(ver_spec, dict):
@@ -137,6 +136,7 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
                     cmd.extend(args)
                     return True
                 elif support is not None:
+                    # do we want to recurse?
                     if not isinstance(support, tuple):
                         support = (support, )
                     if tup[1:] >= support:
@@ -150,10 +150,10 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
                     return True
             return False
 
-        # add(25, '--allow-net')
-        # add((26, 1), '--allow-ffi')
+        add(25, '--allow-net')
+        add((26, 1), '--allow-ffi')
 
-        if False and not add({22: 13, 23: 5}, '--permission'):
+        if not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
 
         cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))

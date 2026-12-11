@@ -316,6 +316,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
                     cmd.extend(args)
                     return True
                 elif support is not None:
+                    # TODO: recurse?
                     if not isinstance(support, tuple):
                         support = (support, )
                     if self._jsrt_version[1:] >= support:
@@ -331,7 +332,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
 
         add(25, '--allow-net')
         add((26, 1), '--allow-ffi')
-        if False and not add({22: 13, 23: 5}, '--permission'):
+        if not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
         return cmd
 

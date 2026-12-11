@@ -34,7 +34,7 @@ jobs:
         uses: actions/setup-node@v6
         if: always()
         with:
-          node-version: "22.0.0"  # minimum supported version
+          node-version: "22"  # minimum supported version
       - name: Check and install server dependencies
         if: always()
         run: |
@@ -94,7 +94,7 @@ jobs:
         uses: actions/setup-node@v6
         if: matrix.jsrt == 'node'
         with:
-          node-version: "22.0.0"  # minimum supported version
+          node-version: "22"  # minimum supported version
       - name: Install server (Node)
         shell: bash
         if: matrix.run != 'DockerHTTP' && matrix.jsrt == 'node'
