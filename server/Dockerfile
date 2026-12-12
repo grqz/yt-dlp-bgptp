@@ -56,6 +56,7 @@ CMD ["--host", "0.0.0.0"]
 FROM denoland/deno:debian-2.9.9 AS server_deno
 USER deno
 WORKDIR /app
+# needed for @napi-rs/canvas
 ENV DISABLE_SYSTEM_FONTS_LOAD=1
 ENV DENO_DIR=/app/.cache/deno
 ENV DENO_NO_PROMPT=1 DENO_NO_UPDATE_CHECK=1

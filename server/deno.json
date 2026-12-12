@@ -1,3 +1,3 @@
 {
-  "allowScripts": ["npm:@swc/core@1.16.30", "npm:canvas@3.2.5"]
+  "allowScripts": ["npm:@swc/core@1.16.30"]
 }
