@@ -30,4 +30,7 @@ docker_node:
 	docker buildx build server --load -t bgptp:node --target server_node
 
 test:
-	BGPTP_NODE_DOCKER=bgptp:node BGPTP_DENO_DOCKER=bgptp:deno .venv/bin/python -m unittest $(if $(FILTER),-k "$(FILTER)")
+	BGPTP_NODE_DOCKER=bgptp:node BGPTP_DENO_DOCKER=bgptp:deno \
+	  .venv/bin/python -m unittest \
+	  $(if $(FILTER),-k "$(FILTER)") \
+	  $(if $(VERBOSE),-v)

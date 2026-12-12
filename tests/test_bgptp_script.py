@@ -45,6 +45,7 @@ def setUpModule():
             'youtube': {'pot_trace': ['true']},
             'youtubepot-bgutilscript': {
                 'server_home': [str(SERVER_HOME)],
+                'disable_cache': ['true'],
             },
         },
     }).__enter__()

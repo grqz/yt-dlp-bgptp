@@ -474,8 +474,7 @@ export class SessionManager {
     }
 
     public invalidateCache() {
-        if (this.staticCache !== undefined)
-            this.staticCache = {};
+        if (this.staticCache !== undefined) this.staticCache = {};
         this._minterCache.clear();
         this._scriptCache.clear();
         this.itCache.expiry = -1;

@@ -115,9 +115,11 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         }
 
     def _jsrt_path_impl(self) -> str | None:
+        jsrt_info = self.ie.get_param('js_runtimes').get(self._JSRT_EXEC)
+        if jsrt_info is None:
+            return None
         jsrt_path = _determine_runtime_path(
-            traverse_obj(self.ie.get_param('js_runtimes'), (self._JSRT_EXEC, 'path')),
-            self._JSRT_EXEC)
+            traverse_obj(jsrt_info, 'path'), self._JSRT_EXEC)
 
         try:
             output = self._run_and_strip(jsrt_path, '--version', timeout=5)
@@ -270,20 +272,28 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self._shutdown_subproc()
         if self._subproc is None:
             config_dir, cache_dir = self.script_dir('config'), self.script_dir('cache')
+            disable_cache = self._script_config_arg(
+                'disable_cache', default='false').lower() != 'false'
             os.makedirs(config_dir, exist_ok=True)
-            os.makedirs(cache_dir, exist_ok=True)
+
+            additional_rw = ()
+            if not disable_cache:
+                additional_rw = (cache_dir,)
+                os.makedirs(cache_dir, exist_ok=True)
 
             args = [
                 self._jsrt_path,
                 *self._jsrt_args(reads=(
                     *self._LDD_IF_LINUX,
+                    *additional_rw,
                     config_dir,
-                    cache_dir,
-                ), writes=(cache_dir,)),
+                ), writes=additional_rw),
                 self._script_path,
                 '--config-dir', config_dir,
-                '--cache-dir', cache_dir,
             ]
+            if not disable_cache:
+                args.extend(('--cache-dir', cache_dir))
+
             self.logger.trace('starting subprocess: ' + ' '.join(map(shell_quote, args)))
 
             self._subproc = Popen(
