@@ -193,6 +193,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
                 args, env=self._jsrt_envs(), timeout=timeout,
                 text=kw.pop('text', True),
                 stdin=kw.pop('stdin', subprocess.DEVNULL),
+                cwd=self._server_home,
                 stdout=subprocess.PIPE, **kw)
             if returncode:
                 raise subprocess.CalledProcessError(returncode, args, output=output)
@@ -298,7 +299,8 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
             self._subproc = Popen(
                 args, env=self._jsrt_envs(), stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE).__enter__()
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cwd=self._server_home).__enter__()
         return self._subproc
 
     def close(self):

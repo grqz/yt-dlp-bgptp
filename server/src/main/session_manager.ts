@@ -19,11 +19,18 @@ void canvas;
 const myDeno = (globalThis as any).Deno;
 if ((globalThis as any).Deno !== undefined) {
     myDeno.permissions.revokeSync({ name: "ffi" });
-    myDeno.permissions.revokeSync({ name: "write", path: "/usr/bin/ldd" });
+    if (myDeno.permissions.requestSync({ name: "read", path: "/usr/bin/ldd" }).state === "granted") {
+        myDeno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
+    } else {
+        throw new Error("unreachable: ldd must be readable");
+    }
 } else if (typeof process.permission.drop === "function") {
     // node 24+
-    if (process.permission.has("fs.read", "/usr/bin/ldd"))
+    if (process.permission.has("fs.read", "/usr/bin/ldd")) {
         process.permission.drop("fs.read", "/usr/bin/ldd");
+    } else {
+        throw new Error("unreachable: ldd must be readable");
+    }
     process.permission.drop("addon");
 } else {
     // node 22
