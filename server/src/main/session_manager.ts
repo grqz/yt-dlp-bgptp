@@ -19,7 +19,10 @@ void canvas;
 const myDeno = (globalThis as any).Deno;
 if ((globalThis as any).Deno !== undefined) {
     myDeno.permissions.revokeSync({ name: "ffi" });
-    if (myDeno.permissions.requestSync({ name: "read", path: "/usr/bin/ldd" }).state === "granted") {
+    if (
+        myDeno.permissions.requestSync({ name: "read", path: "/usr/bin/ldd" })
+            .state === "granted"
+    ) {
         myDeno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
     } else {
         throw new Error("unreachable: ldd must be readable");
