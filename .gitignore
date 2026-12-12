@@ -1,6 +1,6 @@
 build/
 node_modules/
-tsconfig.tsbuildinfo
+tsconfig*.tsbuildinfo
 
 dist/
 __pycache__/
@@ -23,8 +23,4 @@ yt-dlp_macos_legacy
 yt-dlp/
 # yt-dlp source code
 
-/tmp/
-cache.json
-
-# README copied into plugin/ during release builds
-plugin/README.md
+/plugin/README.md

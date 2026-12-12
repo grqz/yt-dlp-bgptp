@@ -1,28 +1,13 @@
 {
+    "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "incremental": true,
-        "outDir": "./build",
-        "allowJs": true,
-        "target": "es2023",
+        "outDir": "./build/main",
         "module": "node20",
         "moduleResolution": "node16",
-        "rootDir": "src",
-        "strictBindCallApply": true,
-        "strictFunctionTypes": true,
-        "strictNullChecks": true,
-        "noImplicitThis": true,
-        "noImplicitAny": true,
-        "strictPropertyInitialization": true,
-        "resolveJsonModule": true,
-        "esModuleInterop": true,
-        "sourceMap": true,
-        "skipLibCheck": true,
-        "noUncheckedIndexedAccess": true,
-        "rewriteRelativeImportExtensions": true,
-        "useUnknownInCatchVariables": false,
+        "rootDir": "src/main",
         "paths": {
-            "commander": ["./types/commander.d.ts"]
+            "commander": ["./src/types/commander.d.ts"]
         }
     },
-    "include": ["./src/**/*"]
+    "include": ["./src/main/**/*", "./src/types/shared.d.ts"]
 }
