@@ -86,9 +86,10 @@ class TestBgptpNativeHTTPDeno(GetIEMixin, TestBgptpNativeHTTP):
         if tup < (2, 9, 8):
             raise unittest.SkipTest('deno version too low')
         escpath = str(SERVER_HOME / 'node_modules').replace(',', ',,')
+        and_linux_ldd = ',/usr/bin/ldd' if sys.platform == 'linux' else ''
         return (
             path, 'run', '--allow-env', '--allow-net',
-            f'--allow-ffi={escpath}', f'--allow-read={escpath}',
+            f'--allow-ffi={escpath}', f'--allow-read={escpath}{and_linux_ldd}',
             str(SERVER_HOME / 'src' / 'main' / 'main.ts'),
             '-p', str(cls.PORT),
         )
@@ -102,6 +103,7 @@ class TestBgptpNativeHTTPDeno(GetIEMixin, TestBgptpNativeHTTP):
                 'DENO_NO_PROMPT': '1',
                 'DENO_NO_UPDATE_CHECK': '1',
                 'FORCE_COLOR': 'false',
+                'DISABLE_SYSTEM_FONTS_LOAD': '1',
             },
         })
 
@@ -122,9 +124,11 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
         js_dirname = SERVER_HOME / 'build' / 'main'
         cmd = [
             path,
+            '--allow-addons',
             *(f'--allow-fs-read={str(path)}' for path in (
                 node_mods_path,
                 js_dirname,
+                *(('/usr/bin/ldd',) if sys.platform == 'linux' else ())
             )),
         ]
 
@@ -151,7 +155,6 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             return False
 
         add(25, '--allow-net')
-        add((26, 1), '--allow-ffi')
 
         if not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
@@ -159,6 +162,16 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
         cmd.extend((str(js_dirname / 'main.js'), '-p', str(cls.PORT)))
         cls.LOGGER.debug('colon delimited node server command: ' + ':'.join(cmd))
         return cmd
+
+    @classmethod
+    def _start_subprocess(cls, *args, **kw):
+        return super()._start_subprocess(*args, **{
+            **kw,
+            'env': {
+                **os.environ,
+                'DISABLE_SYSTEM_FONTS_LOAD': '1',
+            },
+        })
 
 
 class TestBgptpDockerHTTPNode(GetIEMixin, TestBgptpDockerHTTP):

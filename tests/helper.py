@@ -74,8 +74,6 @@ class MockIECPLogger:
         self.logger.debug(message)
 
     def debug(self, message: str, *, once=False):
-        if not message.startswith('[debug]'):
-            return self.info(message, once=once)
         self.logger.debug(message)
 
     def info(self, message: str, *, once=False):
@@ -85,7 +83,10 @@ class MockIECPLogger:
             self.messages['info'].append(message)
 
     def warning(self, message: str, *, once=False):
-        self.logger.warning(message)
+        warning = self.messages['warning']
+        if not (once and message in warning):
+            self.logger.warning(message)
+            warning.append(message)
 
     def error(self, message: str, cause=None):
         self.logger.error(message)
@@ -191,8 +192,9 @@ class TestBgptpScript(unittest.TestCase, abc.ABC):
                 'error': 'Error: No work done due to insufficient information provided',
             })
 
-    def setUp(self):
+    def tearDown(self):
         self.LOGGER._reset()
+        self.assertEqual(len(self.LOGGER.messages['warning']), 0)
 
     def test_b64_format(self):
         pot = self.PTP.request_pot(self._webpo_req(CONTENT_BINDING, 'player')).po_token
@@ -315,16 +317,19 @@ class TestBgptpNativeHTTP(TestBgptpHTTP, abc.ABC):
 
     @classmethod
     def startServer(cls):
-        cls._PROC = cls._start_subprocess(*cls._args(), stdout=subprocess.DEVNULL).__enter__()
+        cls._PROC = cls._start_subprocess(*cls._args(), stderr=subprocess.PIPE).__enter__()
 
     @classmethod
     def killServer(cls) -> None:
-        cls._PROC.kill()
+        cls._PROC.terminate()
+        _, stderr = cls._PROC.communicate_or_kill(timeout=1)
+        assert 'Not implemented: HTMLCanvasElement\'s' not in stderr
+        cls.LOGGER.trace(stderr)
         cls._PROC.__exit__(None, None, None)
 
 
 
-class TestBgptpDockerHTTP(TestBgptpHTTP, abc.ABC):
+class TestBgptpDockerHTTP(TestBgptpNativeHTTP, abc.ABC):
     @classmethod
     @abc.abstractmethod
     def _get_image(cls) -> str:
@@ -332,22 +337,11 @@ class TestBgptpDockerHTTP(TestBgptpHTTP, abc.ABC):
 
     @classmethod
     def _args(cls) -> typing.Iterable[str]:
-        return (
-            cls.DOCKER, 'container', 'run',
-            '--detach', '--publish', f'127.0.0.1:{cls.PORT}:4421/tcp',
-            '--rm', cls.IMG,
-        )
-
-    @classmethod
-    def startServer(cls) -> None:
         docker = shutil.which('docker')
         if docker is None:
             raise unittest.SkipTest('docker not found')
-        cls.DOCKER = docker
-        cls.IMG = cls._get_image()
-        cls.CONTAINER_ID = cls._run_subprocess(*cls._args())
-
-    @classmethod
-    def killServer(cls) -> None:
-        cls._run_subprocess(
-            cls.DOCKER, 'container', 'stop', cls.CONTAINER_ID)
+        return (
+            docker, 'container', 'run',
+            '--publish', f'127.0.0.1:{cls.PORT}:4421/tcp',
+            '--rm', cls._get_image(),
+        )

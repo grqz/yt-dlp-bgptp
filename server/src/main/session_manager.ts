@@ -11,6 +11,19 @@ import { resolve as resolvePath } from "node:path";
 import { strerror } from "./utils.ts";
 import type { MinterCallback, SmuggleData } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
+// cache import before dropping permission
+import canvas from "@napi-rs/canvas";
+
+void canvas;
+const myDeno = (globalThis as any).Deno;
+if ((globalThis as any).Deno !== undefined) {
+    myDeno.permissions.revokeSync({name: 'ffi'});
+    myDeno.permissions.revokeSync({name: 'write', path: '/usr/bin/ldd'});
+} else {
+    if (process.permission.has('fs.read', '/usr/bin/ldd'))
+        process.permission.drop('fs.read', '/usr/bin/ldd');
+    process.permission.drop('addon');
+}
 
 interface BGChallengeInfo {
     globalName: string;

@@ -77,6 +77,9 @@ def _determine_runtime_path(path, basename):
 
 
 class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
+    # @napi-rs/canvas; dropped at init time
+    _LDD_IF_LINUX = ('/usr/bin/ldd', ) if sys.platform == 'linux' else ()
+
     @staticmethod
     def _jsrt_vsn_tup(v: str) -> tuple[int, ...]:
         return tuple(int_or_none(x, default=0) for x in v.split('.'))
@@ -95,7 +98,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
     @abc.abstractmethod
     def _script_path_impl(self) -> typing.Iterable[str]:
-        raise NotImplementedError
+        pass
 
     def _jsrt_args(
         self,
@@ -105,7 +108,11 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         return ()
 
     def _jsrt_envs(self) -> dict[str, str]:
-        return os.environ.copy()
+        return {
+            **os.environ,
+            # @napi-rs/canvas
+            'DISABLE_SYSTEM_FONTS_LOAD': '1',
+        }
 
     def _jsrt_path_impl(self) -> str | None:
         jsrt_path = _determine_runtime_path(
@@ -217,8 +224,8 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
         try:
             version = self._run_and_strip(
-                self._jsrt_path, *self._jsrt_args(), self._script_path,
-                '--version', timeout=30)
+                self._jsrt_path, *self._jsrt_args(reads=self._LDD_IF_LINUX),
+                self._script_path, '--version', timeout=30)
             if not version:
                 raise ValueError('empty output')
         except Exception as e:
@@ -246,8 +253,15 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
     def _shutdown_subproc(self):
         if self._subproc:
-            self._subproc.kill(timeout=0.25)  # 1/eMudhra.getPrivateKey()
             self.logger.trace('shutting down subprocess')
+            out, err = self._subproc.communicate_or_kill(timeout=4)  # eMudhra.getPrivateKey()
+            if out:
+                self.logger.warning(f'got extra output of {len(out)} bytes')
+            if b'Not implemented: HTMLCanvasElement\'s' in err:
+                self.logger.warning('canvas absent! check your installation')
+            self.logger.trace(f'script stderr: {err.decode()}')
+            if self._subproc.returncode:
+                self.logger.warning(f'non-zero return code: {self._subproc.returncode}')
             self._subproc.__exit__(None, None, None)
             self._subproc = None
 
@@ -259,21 +273,24 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             os.makedirs(config_dir, exist_ok=True)
             os.makedirs(cache_dir, exist_ok=True)
 
-            self.logger.trace('starting subprocess')
+            args = [
+                self._jsrt_path,
+                *self._jsrt_args(reads=(
+                    config_dir,
+                    cache_dir,
+                    *self._LDD_IF_LINUX,
+                ), writes=(
+                    cache_dir,
+                )),
+                self._script_path,
+                '--config-dir', config_dir,
+                '--cache-dir', cache_dir,
+            ]
+            self.logger.trace('starting subprocess: ' + ' '.join(map(shell_quote, args)))
+
             self._subproc = Popen(
-                [
-                    self._jsrt_path,
-                    *self._jsrt_args(reads=(
-                        config_dir,
-                        cache_dir,
-                    ), writes=(
-                        cache_dir,
-                    )),
-                    self._script_path,
-                    '--config-dir', config_dir,
-                    '--cache-dir', cache_dir,
-                ], env=self._jsrt_envs(), stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE).__enter__()
+                args, env=self._jsrt_envs(), stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE).__enter__()
         return self._subproc
 
     def close(self):
@@ -300,6 +317,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
     ) -> typing.Iterable[str]:
         node_mods_path = os.path.join(self._server_home, 'node_modules')
         cmd = [
+            '--allow-addons',  # dropped at init time
             *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,
@@ -316,7 +334,6 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
                     cmd.extend(args)
                     return True
                 elif support is not None:
-                    # TODO: recurse?
                     if not isinstance(support, tuple):
                         support = (support, )
                     if self._jsrt_version[1:] >= support:
@@ -331,7 +348,6 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
             return False
 
         add(25, '--allow-net')
-        add((26, 1), '--allow-ffi')
         if not add({22: 13, 23: 5}, '--permission'):
             cmd.append('--experimental-permission')
         return cmd
@@ -358,7 +374,8 @@ class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
             return ','.join(s.replace(',', ',,') for s in strs)
         node_mods_path = os.path.join(self._server_home, 'node_modules')
         args = [
-            'run', '--allow-env', '--allow-net',
+            'run', '--allow-env',
+            '--allow-net=www.google.com',  # for interp js
             f'--allow-ffi={escpath(node_mods_path)}',
             f'--allow-read={escpath(*reads, node_mods_path)}',
         ]
@@ -368,7 +385,7 @@ class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
 
     def _jsrt_envs(self) -> dict[str, str]:
         return {
-            **os.environ,
+            **super()._jsrt_envs(),
             'DENO_NO_PROMPT': '1',
             'DENO_NO_UPDATE_CHECK': '1',
             'FORCE_COLOR': 'false',
