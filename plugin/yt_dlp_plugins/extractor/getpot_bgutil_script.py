@@ -77,7 +77,7 @@ def _determine_runtime_path(path, basename):
 
 
 class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
-    # @napi-rs/canvas; dropped at init time
+    # @napi-rs/canvas; dropped at init time unless node 22
     _LDD_IF_LINUX = ('/usr/bin/ldd', ) if sys.platform == 'linux' else ()
 
     @staticmethod
@@ -276,12 +276,10 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             args = [
                 self._jsrt_path,
                 *self._jsrt_args(reads=(
+                    *self._LDD_IF_LINUX,
                     config_dir,
                     cache_dir,
-                    *self._LDD_IF_LINUX,
-                ), writes=(
-                    cache_dir,
-                )),
+                ), writes=(cache_dir,)),
                 self._script_path,
                 '--config-dir', config_dir,
                 '--cache-dir', cache_dir,
@@ -317,7 +315,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
     ) -> typing.Iterable[str]:
         node_mods_path = os.path.join(self._server_home, 'node_modules')
         cmd = [
-            '--allow-addons',  # dropped at init time
+            '--allow-addons',  # dropped at init time unless node 22
             *(f'--allow-fs-read={path}' for path in (
                 *reads,
                 node_mods_path,

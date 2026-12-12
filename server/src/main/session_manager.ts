@@ -456,15 +456,17 @@ export class SessionManager {
                 () => this.autoPrune(),
                 pruneIntervalMs,
             );
-        this._minterCache = new LRUCache<TokenMinter>(
+        this._minterCache = new LRUCache(
             minterLruCapacity,
-            (minter) => minter.delete(),
+            (minter: TokenMinter) => minter.delete(),
         );
         this._scriptCache = new LRUCache<Script>(scriptLruCapacity);
     }
 
     public close() {
-        this.invalidateCache();
+        // clean up the doms
+        this._minterCache.clear();
+        this.cleanupStaticCache();
         if (this.pruneIntervalTimer) {
             clearInterval(this.pruneIntervalTimer);
             this.pruneIntervalTimer = undefined;
@@ -472,7 +474,8 @@ export class SessionManager {
     }
 
     public invalidateCache() {
-        this.staticCache = {};
+        if (this.staticCache !== undefined)
+            this.staticCache = {};
         this._minterCache.clear();
         this._scriptCache.clear();
         this.itCache.expiry = -1;

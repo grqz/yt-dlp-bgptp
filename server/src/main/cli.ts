@@ -34,11 +34,11 @@ const options = program.opts();
     const cacheFile =
         options.cacheDir && path.resolve(options.cacheDir, "static.json");
     if (cacheFile) {
+        cache = {};
         try {
             const parsedCacheObj = JSON.parse(
                 fs.readFileSync(cacheFile, "utf8").toString(),
             );
-            cache = {};
             for (const contentBinding in parsedCacheObj) {
                 const parsedCache = parsedCacheObj[contentBinding];
                 if (parsedCache) {
@@ -83,7 +83,6 @@ const options = program.opts();
         sessionManager.close();
         if (cacheFile) {
             try {
-                sessionManager.cleanupStaticCache();
                 fs.writeFileSync(
                     cacheFile,
                     JSON.stringify(sessionManager.staticCache),
