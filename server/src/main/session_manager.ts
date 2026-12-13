@@ -13,9 +13,8 @@ import type { MinterCallback, SmuggleData } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
 // cache import before dropping permission
-import canvas from "@napi-rs/canvas";
-
-void canvas;
+// import canvas from "@napi-rs/canvas";
+// void canvas;
 const myDeno = (globalThis as any).Deno;
 if ((globalThis as any).Deno !== undefined) {
     myDeno.permissions.revokeSync({ name: "ffi" });
@@ -24,14 +23,14 @@ if ((globalThis as any).Deno !== undefined) {
             .state === "granted"
     ) {
         myDeno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
-    } else {
+    } else if (process.platform === 'linux') {
         throw new Error("unreachable: ldd must be readable");
     }
 } else if (typeof process.permission.drop === "function") {
     // node 24+
     if (process.permission.has("fs.read", "/usr/bin/ldd")) {
         process.permission.drop("fs.read", "/usr/bin/ldd");
-    } else {
+    } else if (process.platform === 'linux') {
         throw new Error("unreachable: ldd must be readable");
     }
     process.permission.drop("addon");
