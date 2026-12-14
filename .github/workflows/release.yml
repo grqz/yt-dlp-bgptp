@@ -29,19 +29,19 @@ jobs:
       # like grqz/yt-dlp-bgptp or grqz/yt-dlp-bgptp-prototype
       dockerhub_repo: ${{ github.repository }}${{ case(format('refs/heads/{0}', github.event.repository.default_branch) != github.ref, '-prototype', '') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.x"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Build plugin
         id: build
@@ -82,7 +82,7 @@ jobs:
 
       - name: Docker meta (node)
         id: node_meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@v6.2.0
         with:
           context: git
           images: ${{ env.dockerhub_repo }}
@@ -96,7 +96,7 @@ jobs:
 
       - name: Docker meta (deno)
         id: deno_meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@v6.2.0
         with:
           context: git
           images: ${{ env.dockerhub_repo }}
@@ -108,13 +108,13 @@ jobs:
             type=ref,suffix=-deno,event=branch
 
       - name: Login to DockerHub
-        uses: docker/login-action@v3
+        uses: docker/login-action@v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push (node)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v7.4.0
         with:
           context: server
           target: server_node
@@ -127,7 +127,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Build and push (deno)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@v7.4.0
         with:
           context: server
           target: server_deno
@@ -141,7 +141,7 @@ jobs:
 
       - name: Update repo description
         if: format('refs/heads/{0}', github.event.repository.default_branch) == github.ref
-        uses: peter-evans/dockerhub-description@v5
+        uses: peter-evans/dockerhub-description@v5.0.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
