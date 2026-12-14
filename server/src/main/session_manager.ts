@@ -34,7 +34,7 @@ if ((globalThis as any).Deno !== undefined) {
         throw new Error("unreachable: ldd must be readable");
     }
     process.permission.drop("addon");
-} else if (Number(...process.versions.node.split('.', 1)) < 24) {
+} else if (Number(...process.versions.node.split(".", 1)) < 24) {
     process.emitWarning("Could not drop permissions", {
         type: "SecurityWarning",
         code: "BGPTP_NODE_PERM_DROP_FAIL",
@@ -47,8 +47,7 @@ if ((globalThis as any).Deno !== undefined) {
     process.emitWarning("Running without the permission model", {
         type: "SecurityWarning",
         code: "BGPTP_NODE_NO_PERM_MODEL",
-        detail:
-            "No permission model is used. This might make the server less secure.",
+        detail: "No permission model is used. This might make the server less secure.",
     });
 } else {
     throw new Error("permission: unreachable");
