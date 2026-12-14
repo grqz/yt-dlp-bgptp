@@ -1,5 +1,6 @@
 import { SessionManager, PoTokenRequest } from "./session_manager.ts";
-import { strerror, VERSION } from "./utils.ts";
+import { strerror } from "./utils.ts";
+import { version } from "./generated/embed.ts";
 import { Command } from "commander";
 import express from "express";
 import http from "node:http";
@@ -97,7 +98,7 @@ async function startServer() {
         process.exit(1);
     }
     console.log(
-        `Started POT server (v${VERSION}) on address ${bound.join(", ")}`,
+        `Started POT server (v${version}) on address ${bound.join(", ")}`,
     );
 }
 
@@ -145,7 +146,7 @@ httpServer.post("/itInv", async (request, response) => {
 httpServer.get("/ping", async (request, response) => {
     response.send({
         server_uptime: process.uptime(),
-        version: VERSION,
+        version,
         status: sessionManager.status,
     });
 });

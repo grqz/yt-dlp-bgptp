@@ -68,6 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "${{ steps.build.outputs.version }}"
+          --verify-tag
           --generate-notes
           --title "${{ steps.build.outputs.project_name }} ${{ steps.build.outputs.version }}"
           ${{ case(inputs.pre_release, '--prerelease', '') }}

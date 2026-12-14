@@ -26,7 +26,7 @@ if ((globalThis as any).Deno !== undefined) {
     } else if (process.platform === "linux") {
         throw new Error("unreachable: ldd must be readable");
     }
-} else if (typeof process.permission.drop === "function") {
+} else if (typeof process.permission?.drop === "function") {
     // node 24+
     if (process.permission.has("fs.read", "/usr/bin/ldd")) {
         process.permission.drop("fs.read", "/usr/bin/ldd");
@@ -34,8 +34,7 @@ if ((globalThis as any).Deno !== undefined) {
         throw new Error("unreachable: ldd must be readable");
     }
     process.permission.drop("addon");
-} else {
-    // node 22
+} else if (Number(...process.versions.node.split('.', 1)) < 24) {
     process.emitWarning("Could not drop permissions", {
         type: "SecurityWarning",
         code: "BGPTP_NODE_PERM_DROP_FAIL",
@@ -44,6 +43,15 @@ if ((globalThis as any).Deno !== undefined) {
             "process.permission.drop is not a function. " +
             "Switch to Node.js 24+ for better security.",
     });
+} else if (process.permission === undefined) {
+    process.emitWarning("Running without the permission model", {
+        type: "SecurityWarning",
+        code: "BGPTP_NODE_NO_PERM_MODEL",
+        detail:
+            "No permission model is used. This might make the server less secure.",
+    });
+} else {
+    throw new Error("permission: unreachable");
 }
 
 interface BGChallengeInfo {

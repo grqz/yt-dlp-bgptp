@@ -3,7 +3,8 @@ import {
     StaticPotCache,
     PoTokenRequest,
 } from "./session_manager.ts";
-import { strerror, VERSION } from "./utils.ts";
+import { strerror } from "./utils.ts";
+import { version } from "./generated/embed.ts";
 import { Command } from "commander";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -27,7 +28,7 @@ try {
 const options = program.opts();
 
 (async () => {
-    if (options.version) return console.log(VERSION);
+    if (options.version) return console.log(version);
     process.on("SIGINT", () => {});
 
     let cache: StaticPotCache | undefined;
