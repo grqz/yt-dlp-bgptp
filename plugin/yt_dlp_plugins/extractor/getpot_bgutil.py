@@ -149,6 +149,7 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
                 'Content-Type': 'application/json+protobuf',
                 'X-Goog-Api-Key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
                 'X-User-Agent': 'grpc-web-javascript/0.1',
+                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)',
             }), request, note='Generating an integrity token').read()
         jresp = json.loads(resp)
         if jresp[0] is None:

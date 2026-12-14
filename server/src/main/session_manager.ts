@@ -12,9 +12,9 @@ import { strerror } from "./utils.ts";
 import type { MinterCallback, SmuggleData } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
-// cache import before dropping permission
-// import canvas from "@napi-rs/canvas";
-// void canvas;
+// by the time this code gets executed, the top level imports of this module
+// will already have run. JSDOM eagerly transitively imports @napi-rs/canvas
+// already so we can safely drop the permissions.
 const myDeno = (globalThis as any).Deno;
 if ((globalThis as any).Deno !== undefined) {
     myDeno.permissions.revokeSync({ name: "ffi" });
@@ -23,14 +23,14 @@ if ((globalThis as any).Deno !== undefined) {
             .state === "granted"
     ) {
         myDeno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
-    } else if (process.platform === 'linux') {
+    } else if (process.platform === "linux") {
         throw new Error("unreachable: ldd must be readable");
     }
 } else if (typeof process.permission.drop === "function") {
     // node 24+
     if (process.permission.has("fs.read", "/usr/bin/ldd")) {
         process.permission.drop("fs.read", "/usr/bin/ldd");
-    } else if (process.platform === 'linux') {
+    } else if (process.platform === "linux") {
         throw new Error("unreachable: ldd must be readable");
     }
     process.permission.drop("addon");
@@ -168,11 +168,19 @@ class TokenMinter {
         return this.t.state;
     }
 
-    private async wrapGuestError<T>(cb: () => T) {
+    private rethrow(e: any): never {
+        throw new Error(e?.message ?? "Guest error", { cause: e });
+    }
+    private wrapGuestError<T>(cb: () => Promise<T>): Promise<T>;
+    private wrapGuestError<T>(cb: () => T): T;
+    private wrapGuestError<T>(cb: () => T | Promise<T>): T | Promise<T> {
         try {
-            return await cb();
+            const res = cb();
+            return res instanceof Promise
+                ? res.catch((e) => this.rethrow(e))
+                : res;
         } catch (e) {
-            throw new Error(e?.message ?? "Guest error", { cause: e });
+            this.rethrow(e);
         }
     }
 
