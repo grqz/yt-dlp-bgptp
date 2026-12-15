@@ -39,7 +39,7 @@ packages = ["yt_dlp_plugins"]
 allow-direct-references = true
 
 [tool.hatch.version]
-path = "yt_dlp_plugins/extractor/getpot_bgptp.py"
+path = "yt_dlp_plugins/extractor/bgptp.py"
 
 [tool.ruff.format]
 quote-style = "single"
