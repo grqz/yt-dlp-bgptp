@@ -20,7 +20,7 @@ from yt_dlp.networking.common import Request
 from yt_dlp.utils.traversal import traverse_obj
 
 
-class BgUtilPTPBase(PoTokenProvider, abc.ABC):
+class BGPTPBase(PoTokenProvider, abc.ABC):
     PROVIDER_VERSION = __version__
     BUG_REPORT_LOCATION = 'https://github.com/grqz/yt-dlp-bgptp/issues'
     _SUPPORTED_EXTERNAL_REQUEST_FEATURES = None

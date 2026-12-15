@@ -20,7 +20,7 @@ from yt_dlp.extractor.youtube.pot.provider import (
 from yt_dlp.utils import Popen, int_or_none, shell_quote
 from yt_dlp.utils.traversal import traverse_obj
 
-from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
+from yt_dlp_plugins.extractor.bgptp import BGPTPBase
 
 T = typing.TypeVar('T')
 
@@ -80,7 +80,7 @@ def _determine_runtime_path(path, basename):
     return path
 
 
-class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
+class BGScriptPTPBase(BGPTPBase, abc.ABC):
     # @napi-rs/canvas; dropped at init time unless node 22
     _LDD_IF_LINUX = ('/usr/bin/ldd', ) if sys.platform == 'linux' else ()
 
@@ -169,7 +169,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
     def _script_config_arg_multi(self, key: str, default: T = (), *, casesense=True) -> list[str] | T:
         return self.ie._configuration_arg(
-            ie_key='youtubepot-bgptpscript', key=key, default=default, casesense=casesense)
+            ie_key='youtubepot-bgscript', key=key, default=default, casesense=casesense)
 
     def _script_config_arg(self, key: str, default: T = None, *, casesense=True) -> str | T:
         return self._script_config_arg_multi(key, default=(default,), casesense=casesense)[0]
@@ -350,7 +350,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
 
 @register_provider
-class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
+class BGScriptNodePTP(BGScriptPTPBase):
     PROVIDER_NAME = 'bgptp:script-node'
     _SCRIPT_BASENAME = 'cli.js'
     _JSRT_NAME = 'Node.js'
@@ -406,7 +406,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
 
 
 @register_provider
-class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
+class BGScriptDenoPTP(BGScriptPTPBase):
     PROVIDER_NAME = 'bgptp:script-deno'
     _JSRT_NAME = 'Deno'
     _JSRT_EXEC = 'deno'
@@ -445,6 +445,6 @@ class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
 
 
 __all__ = [
-    BgUtilScriptNodePTP.__name__,
-    BgUtilScriptDenoPTP.__name__,
+    BGScriptNodePTP.__name__,
+    BGScriptDenoPTP.__name__,
 ]

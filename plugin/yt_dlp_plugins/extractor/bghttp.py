@@ -14,11 +14,11 @@ from yt_dlp.extractor.youtube.pot.provider import (
 from yt_dlp.networking.common import Request
 from yt_dlp.networking.exceptions import TransportError
 
-from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
+from yt_dlp_plugins.extractor.bgptp import BGPTPBase
 
 
 @register_provider
-class BgUtilHTTPPTP(BgUtilPTPBase):
+class BGHTTPPTP(BGPTPBase):
     PROVIDER_NAME = 'bgptp:http'
     DEFAULT_BASE_URL = 'http://127.0.0.1:4421'
 
@@ -100,9 +100,9 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
                 f'Error reaching POST /mint (caused by {e!r})')
 
 
-@register_preference(BgUtilHTTPPTP)
-def bgutil_HTTP_getpot_preference(provider, request):
+@register_preference(BGHTTPPTP)
+def bghttp_preference(provider, request):
     return 130
 
 
-__all__ = [BgUtilHTTPPTP.__name__]
+__all__ = [BGHTTPPTP.__name__]

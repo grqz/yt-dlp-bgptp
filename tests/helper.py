@@ -37,7 +37,7 @@ def import_ptp():
 
 
 with import_ptp():
-    from yt_dlp_plugins.extractor.getpot_bgutil_http import BgUtilHTTPPTP
+    from yt_dlp_plugins.extractor.bghttp import BGHTTPPTP
 
 
 class YdlLogger:
@@ -226,7 +226,7 @@ class TestBgptpHTTP(TestBgptpScript, abc.ABC):
     PORT: int
     @classmethod
     def _get_ptp_class(cls) -> type[PoTokenProvider]:
-        return BgUtilHTTPPTP
+        return BGHTTPPTP
 
     @classmethod
     def _get_settings(cls) -> dict[str, list[str]]:

@@ -17,9 +17,9 @@ from .helper import (
     import_ptp,
 )
 with import_ptp():
-    from yt_dlp_plugins.extractor.getpot_bgutil_script import (
-        BgUtilScriptNodePTP,
-        BgUtilScriptDenoPTP,
+    from yt_dlp_plugins.extractor.bgscript import (
+        BGScriptNodePTP,
+        BGScriptDenoPTP,
     )
 
 from yt_dlp.YoutubeDL import YoutubeDL
@@ -61,13 +61,13 @@ class GetIEMixin:
 class TestBgptpScriptDeno(GetIEMixin, TestBgptpScript):
     @classmethod
     def _get_ptp_class(cls) -> type[PoTokenProvider]:
-        return BgUtilScriptDenoPTP
+        return BGScriptDenoPTP
 
 
 class TestBgptpScriptNode(GetIEMixin, TestBgptpScript):
     @classmethod
     def _get_ptp_class(cls) -> type[PoTokenProvider]:
-        return BgUtilScriptNodePTP
+        return BGScriptNodePTP
 
 
 class TestBgptpNativeHTTPDeno(GetIEMixin, TestBgptpNativeHTTP):
