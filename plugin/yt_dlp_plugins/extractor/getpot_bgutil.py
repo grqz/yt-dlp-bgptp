@@ -5,9 +5,7 @@ __version__ = '0.0.2'
 import abc
 import hashlib
 import json
-import os
 import secrets
-from typing import TypeVar
 
 from yt_dlp.extractor.youtube.pot.provider import (
     PoTokenContext,
@@ -20,8 +18,6 @@ from yt_dlp.extractor.youtube.pot.provider import (
 from yt_dlp.extractor.youtube.pot.utils import WEBPO_CLIENTS, get_webpo_content_binding
 from yt_dlp.networking.common import Request
 from yt_dlp.utils.traversal import traverse_obj
-
-T = TypeVar('T')
 
 
 class BgUtilPTPBase(PoTokenProvider, abc.ABC):
@@ -38,31 +34,7 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
     # hardcoded API key that has been used by youtube for years
     REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo'
 
-    def _info_and_raise(self, msg, raise_from=None):
-        self.logger.info(msg)
-        raise PoTokenProviderRejectedRequest(msg) from raise_from
-
-    def _warn_and_raise(self, msg, once=True, raise_from=None):
-        self.logger.warning(msg, once=once)
-        raise PoTokenProviderRejectedRequest(msg) from raise_from
-
-    def _script_config_arg(self, key: str, default: T = None, *, casesense=True) -> str | T:
-        return self.ie._configuration_arg(
-            ie_key='youtubepot-bgutilscript', key=key, default=[default], casesense=casesense)[0]
-
-    @staticmethod
-    def _resolve_script_path(*ps: str):
-        # realpath resolves symlinks and internally calls abspath
-        return os.path.realpath(
-            os.path.expanduser(os.path.expandvars(os.path.join(*ps))))
-
-    def _script_path_provided(self) -> str | None:
-        if server_home := self._script_config_arg('server_home'):
-            return self._resolve_script_path(server_home)
-
-        return None
-
-    def _check_version(self, got_version: str, *, default='unknown', name, throw=False) -> bool:
+    def _check_version(self, got_version: str, *, default='unknown', name) -> bool:
         def _major(version):
             return version.split('.', 1)[0]
 
@@ -80,8 +52,6 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
                 f'Plugin and {name} major versions are mismatched. '
                 f'Update both the plugin and the {name} to the same version to proceed.')
             self.logger.warning(msg, once=True)
-            if throw:
-                raise PoTokenProviderError(msg, expected=True)
             return False
         return True
 
@@ -95,15 +65,9 @@ class BgUtilPTPBase(PoTokenProvider, abc.ABC):
 
         webpage = request.video_webpage
         if not webpage:
-            if False and request.internal_client_name == 'web_music':  # TODO: test?
-                self._warn_and_raise(
-                    'BotGuard challenges could not be obtained from the webpage, '
-                    'a PO Token cannot be generated because InnerTube challenges '
-                    'are currently broken for the web_music client. ')
-            else:
-                webpage = self._request_webpage(
-                    Request('https://www.youtube.com'),
-                    pot_request=request).read().decode()
+            webpage = self._request_webpage(
+                Request('https://www.youtube.com'),
+                pot_request=request).read().decode()
 
         r_host = traverse_obj(request.innertube_context, ('client', 'remoteHost'))
         vm_id = hashlib.sha384(json.dumps([

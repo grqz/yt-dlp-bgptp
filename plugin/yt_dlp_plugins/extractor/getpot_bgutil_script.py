@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import abc
+import contextlib
 import functools
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -19,6 +21,8 @@ from yt_dlp.utils import Popen, int_or_none, shell_quote
 from yt_dlp.utils.traversal import traverse_obj
 
 from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
+
+T = typing.TypeVar('T')
 
 _FALLBACK_PATHEXT = ('.COM', '.EXE', '.BAT', '.CMD')
 
@@ -163,15 +167,41 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         self._subproc: Popen | None = None
         self._jsrt_version: tuple[int, ...]
 
+    def _script_config_arg_multi(self, key: str, default: T = (), *, casesense=True) -> list[str] | T:
+        return self.ie._configuration_arg(
+            ie_key='youtubepot-bgptpscript', key=key, default=default, casesense=casesense)
+
+    def _script_config_arg(self, key: str, default: T = None, *, casesense=True) -> str | T:
+        return self._script_config_arg_multi(key, default=(default,), casesense=casesense)[0]
+
+    @staticmethod
+    def _resolve_script_path(*ps: str):
+        # realpath resolves symlinks and internally calls abspath
+        return os.path.realpath(
+            os.path.expanduser(os.path.expandvars(os.path.join(*ps))))
+
+    def _relative_server_home(self) -> str | None:
+        with contextlib.suppress(Exception):
+            plugin = pathlib.Path(__file__).resolve().parents[2]
+            if plugin.name != 'plugin':
+                return None
+            server = plugin.parent / 'server'
+            if server.exists():
+                return str(server)
+        return None
+
     @functools.cached_property
     def _server_home(self) -> str:
-        if path := self._script_path_provided():
-            return path
+        if server_home := self._script_config_arg('server_home'):
+            return self._resolve_script_path(server_home)
 
-        # default if no arg was passed
+        if server_home := self._relative_server_home():
+            return server_home
+
         default_home = self._resolve_script_path('~', 'yt-dlp-bgptp', 'server')
         self.logger.debug(
-            f'No server_home passed, defaulting to {default_home}', once=True)
+            f'No server_home passed or relative server home found, '
+            f'defaulting to {default_home}')
         return default_home
 
     # Follow XDG Base Directory Specification: https://specifications.freedesktop.org/basedir-spec/latest/
@@ -186,7 +216,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
         return self._check_script(self._script_path)
 
     def _run_and_strip(self, *args: str, timeout: int | float | None = None, **kw) -> str:
-        args_str = ' '.join(map(shell_quote, args))
+        args_str = shell_quote(args)
         try:
             self.logger.debug(f'Executing command: {args_str}')
             output, _, returncode = Popen.run(
@@ -273,29 +303,41 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
             self._shutdown_subproc()
         if self._subproc is None:
             config_dir, cache_dir = self.script_dir('config'), self.script_dir('cache')
-            disable_cache = self._script_config_arg(
-                'disable_cache', default='false').lower() != 'false'
+            enable_cache = self._script_config_arg(
+                'enable_cache', default='false', casesense=False) != 'false'
+            additional_reads = self._script_config_arg_multi('perm_fs_read')
+            additional_writes = self._script_config_arg_multi('perm_fs_write')
+            if enable_cache or additional_reads or additional_writes:
+                self.logger.warning(
+                    'You have enabled enable_cache, perm_fs_read or perm_fs_write extractor args '
+                    'for the POT provider. They are developer options intended for debugging.\n'
+                    '        If you experience any issues while using these options, '
+                    'DO NOT open a bug report', once=True)
             os.makedirs(config_dir, exist_ok=True)
 
             additional_rw = ()
-            if not disable_cache:
+            if enable_cache:
                 additional_rw = (cache_dir,)
                 os.makedirs(cache_dir, exist_ok=True)
 
             args = [
                 self._jsrt_path,
                 *self._jsrt_args(reads=(
-                    *self._LDD_IF_LINUX,
-                    *additional_rw,
                     config_dir,
-                ), writes=additional_rw),
+                    *self._LDD_IF_LINUX,
+                    *additional_reads,
+                    *additional_rw,
+                ), writes=(
+                    *additional_writes,
+                    *additional_rw,
+                )),
                 self._script_path,
                 '--config-dir', config_dir,
             ]
-            if not disable_cache:
+            if enable_cache:
                 args.extend(('--cache-dir', cache_dir))
 
-            self.logger.trace('starting subprocess: ' + ' '.join(map(shell_quote, args)))
+            self.logger.trace(f'starting subprocess: {shell_quote(args)}')
 
             self._subproc = Popen(
                 args, env=self._jsrt_envs(), stdin=subprocess.PIPE,
@@ -309,7 +351,7 @@ class BgUtilScriptPTPBase(BgUtilPTPBase, abc.ABC):
 
 @register_provider
 class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
-    PROVIDER_NAME = 'bgutil:script-node'
+    PROVIDER_NAME = 'bgptp:script-node'
     _SCRIPT_BASENAME = 'cli.js'
     _JSRT_NAME = 'Node.js'
     _JSRT_EXEC = 'node'
@@ -365,7 +407,7 @@ class BgUtilScriptNodePTP(BgUtilScriptPTPBase):
 
 @register_provider
 class BgUtilScriptDenoPTP(BgUtilScriptPTPBase):
-    PROVIDER_NAME = 'bgutil:script-deno'
+    PROVIDER_NAME = 'bgptp:script-deno'
     _JSRT_NAME = 'Deno'
     _JSRT_EXEC = 'deno'
     _JSRT_VSN_REGEX = r'^deno (\d+(?:\.\d+)+)'

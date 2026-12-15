@@ -43,10 +43,6 @@ def setUpModule():
         'js_runtimes': js_runtimes,
         'extractor_args': {
             'youtube': {'pot_trace': ['true']},
-            'youtubepot-bgutilscript': {
-                'server_home': [str(SERVER_HOME)],
-                'disable_cache': ['true'],
-            },
         },
     }).__enter__()
     ie = YoutubeIE(downloader=ydl)

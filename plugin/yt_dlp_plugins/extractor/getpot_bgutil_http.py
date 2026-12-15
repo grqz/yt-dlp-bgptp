@@ -19,7 +19,7 @@ from yt_dlp_plugins.extractor.getpot_bgutil import BgUtilPTPBase
 
 @register_provider
 class BgUtilHTTPPTP(BgUtilPTPBase):
-    PROVIDER_NAME = 'bgutil:http'
+    PROVIDER_NAME = 'bgptp:http'
     DEFAULT_BASE_URL = 'http://127.0.0.1:4421'
 
     def __init__(self, *args, **kwargs):
@@ -29,7 +29,7 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
 
     @functools.cached_property
     def _base_url(self):
-        base_url = self._configuration_arg('base_url', default=[None])[0]
+        base_url = self._configuration_arg('base_url', default=[None], casesense=True)[0]
 
         if base_url:
             return base_url
@@ -52,36 +52,34 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
                 note=False))
         except TransportError as e:
             # the server may be down
-            warning_base = f'Error reaching GET {self._base_url}/ping (caused by {e.__class__.__name__}). '
-            if self._script_path_provided() is not None:  # server down is expected, log info
-                self._info_and_raise(
-                    warning_base + 'This is expected if you are using the script method.')
-            else:
-                self._warn_and_raise(
-                    warning_base + f'Please make sure that the server is reachable at {self._base_url}.')
-
-            return
+            self.logger.info(
+                f'Error reaching GET {self._base_url}/ping (caused by {e!r}).')
+            return False
         except json.JSONDecodeError as e:
             # invalid server
-            self._warn_and_raise(
+            self.logger.warning(
                 f'Error parsing ping response JSON (caused by {e!r})')
-            return
+            return False
         except Exception as e:
-            self._warn_and_raise(
-                f'Unknown error reaching GET /ping (caused by {e!r})', raise_from=e)
-            return
+            self.logger.warning(
+                f'Unknown error reaching GET {self._base_url}/ping (caused by {e!r})')
+            return False
         else:
             version = response.get('version')
             if not isinstance(version, str):
+                self.logger.warning(
+                    f'Could not get version from /ping response (got {version})')
                 return False
-            self._check_version(version, name='HTTP server', throw=True)
-            self._server_available = True
-            return True
+            if self._check_version(version, name='HTTP server'):
+                self._server_available = True
+                return True
+            return False
         finally:
             self._last_server_check = time.time()
 
     def is_available(self):
-        return self._server_available or self._last_server_check + 60 < int(time.time())
+        # be optimistic: if it's expired we assume it's available
+        return time.time() > self._last_server_check + 60 or self._server_available
 
     def _real_send_req(self, req: bytes, request: PoTokenRequest) -> bytes:
         if not self._check_server_availability():
@@ -96,7 +94,7 @@ class BgUtilHTTPPTP(BgUtilPTPBase):
                     extensions={'timeout': self._GETPOT_TIMEOUT},
                     proxies={'all': None}),
                 note=f'Generating a {request.context.value} PO Token for '
-                f'{request.internal_client_name} client via bgutil HTTP server').read()
+                f'{request.internal_client_name} client via BGPTP HTTP server').read()
         except Exception as e:
             raise PoTokenProviderError(
                 f'Error reaching POST /mint (caused by {e!r})')
