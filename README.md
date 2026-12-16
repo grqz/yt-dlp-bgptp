@@ -100,12 +100,12 @@ deno task d-build
 
 #### (a) DockerHTTP
 
-The server in the pre-built Docker image binds to all interfaces (`0.0.0.0`) inside the container so that port forwarding works. Publish it only to the host's IPv4 loopback interface (`127.0.0.1` using `-p 127.0.0.1:4416:4416`).
+The server in the pre-built Docker image binds to all interfaces (`0.0.0.0`) inside the container so that port forwarding works. Publish it only to the host's IPv4 loopback interface (`127.0.0.1` using `-p 127.0.0.1:4421:4421`).
 
 To start and detach the Docker container:
 
 ```shell
-docker run --name bgptp -d -p 127.0.0.1:4416:4416 grqz/yt-dlp-bgptp
+docker run --name bgptp -d -p 127.0.0.1:4421:4421 grqz/yt-dlp-bgptp
 ```
 
 To stop it when you finished using it:
@@ -115,7 +115,7 @@ docker stop bgptp
 
 Alternatively, don't detach the container and let it run in the foreground, which allows you to inspect the logs easily and stop it with a signal or a Ctrl-C:
 ```shell
-docker run -p 127.0.0.1:4416:4416 grqz/yt-dlp-bgptp
+docker run -p 127.0.0.1:4421:4421 grqz/yt-dlp-bgptp
 ```
 
 > [!CAUTION]
@@ -125,7 +125,7 @@ Our pre-built Docker image comes in two flavors: Node.js or Deno. You can specif
 
 The BGPTP server does not use a proxy server by default. If `www.google.com` isn't accessible from your network without a proxy, you need to mount a config file with a proxy setting onto `/app/config/config.json5`:
 ```shell
-docker run -p 127.0.0.1:4416:4416 --mount=type=bind,ro,src=/path/to/yt-dlp-bgptp/config/dir,dst=/app/config grqz/yt-dlp-bgptp
+docker run -p 127.0.0.1:4421:4421 --mount=type=bind,ro,src=/path/to/yt-dlp-bgptp/config/dir,dst=/app/config grqz/yt-dlp-bgptp
 ```
 
 An additional `--config-dir` option is not required because the Docker image's command defaults to `--config-dir /app/config` and the entrypoint has already configured the required read permission for it.
@@ -212,7 +212,7 @@ Make sure either `node` or `deno` is available to yt-dlp's JavaScript Runtime Fr
 ## Usage
 
 ### Using (a) or (b) HTTP Server
-If you're using the default IP/port number (<http://127.0.0.1:4416>), you can use yt-dlp like normal 🙂.
+If you're using the default IP/port number (<http://127.0.0.1:4421>), you can use yt-dlp like normal 🙂.
 
 If the provider server is reachable at a different URL (e.g. if you used a custom port for the server), pass it to yt-dlp via the extractor argument `base_url` like such:
 
