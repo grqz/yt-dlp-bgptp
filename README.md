@@ -220,6 +220,8 @@ If the provider server is reachable at a different URL (e.g. if you used a custo
 --extractor-args "youtubepot-bghttp:base_url=http://127.0.0.1:8080"
 ```
 
+If you wish to configure you server using a custom configuration file, refer to the [Configuration File](server/README.md#configuration-file) section of the server's documentation.
+
 ### Using Option (c) Script
 If you installed the plugin manually with git and `--plugin-dirs`, or if you cloned the git repository to your home directory (i.e. `$HOME/yt-dlp-bgptp` or `%USERPROFILE%\yt-dlp-bgptp`), no additional setup is required.
 

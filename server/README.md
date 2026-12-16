@@ -1,11 +1,68 @@
-If using the provider along with yt-dlp as intended, you can stop reading here. The server and script will be used automatically with no intervention required.
+# Configuration File
 
-If you are interested in using the script/server standalone for generating your own PO token, read onwards.
+A configuration directory can be specified on the CLI with `--config-dir <path to config>` for both the script and the server. If a directory is specified and a `config.json5` file exists within the configuration directory, it's parsed as [JSON5](https://json5.org/) and as a `SessionManagerConfig`:
 
-> [!CAUTION] 
-> I try to maintain a stable interface for POST /mint, but the request/response format for other endpoints are not guaranteed to remain stable.
+```ts
+export type ProxyConfig = {
+    proxy?: string;
+    sourceAddress?: string;
+    disableTlsVerification?: boolean;
+};
+
+export type CoreConfig = {
+    staticCacheTtlMs: number;
+    minterMaxTtlMs: number;
+    doCheckInterpreterHash: boolean;
+    interpreterOverrideDir: string | null;
+    doLoadInterpFromNetwork: boolean;
+    minterInitialTtlMs: number;
+    doStealIntegrityToken: boolean;
+};
+
+export type SessionManagerConfig = {
+    core?: Partial<CoreConfig>;
+    proxy?: ProxyConfig;
+    fetchRetries?: number;
+    fetchRetryInterval?: number;
+    useHttp2?: boolean;
+    pruneIntervalMs?: number | null;
+    verbose?: boolean;
+    minterLruCapacity?: number;
+    scriptLruCapacity?: number;
+};
+```
+
+Defaults:
+
+> [!NOTE]
+> Numeric separators (the underscore in `1_000`) are a feature of ECMAScript 2021 and are not supported by JSON5.
+
+```ts
+{
+    core: {
+        staticCacheTtlMs = 21600_000,
+        minterMaxTtlMs = 43200_000,
+        doCheckInterpreterHash = false,
+        interpreterOverrideDir = null,
+        doLoadInterpFromNetwork = true,
+        minterInitialTtlMs = 900_000,
+        doStealIntegrityToken = false,
+    } = {},
+    proxy = {},
+    pruneIntervalMs = 300_000,
+    fetchRetries = 3,
+    fetchRetryInterval = 5_000,
+    useHttp2 = true,
+    verbose = false,
+    minterLruCapacity = 15,
+    scriptLruCapacity = 6,
+}
+```
 
 # Interface to the minter state machine
+
+> [!TIP]
+> This section is intended for developers implementing a BGPTP protocol client or those interested in the technical details of this project. You don't need to read this if you are using the project with yt-dlp normally.
 
 A minter has three possible states: 0 (`Uninitialised`), 1 (`NeedsIntegrityToken`), 2 (`MinterAvailable`). Minters are cached by the session manager (the core of this provider which manages all the cache and directs the requests to the corresponding methods of the token minter) by a 48-byte `vmId` cache key. A client is responsible for generating the `vmId` and encoding it in lowercase hex before sending it in the request. It's recommended to use a SHA-384 hash of the request public IP and other related information for the `vmId`.
 
@@ -31,6 +88,9 @@ When the client's request does not provide enough information for the minter to 
 The CLI options are documented in the [repository README](https://github.com/grqz/yt-dlp-bgptp?tab=readme-ov-file#b-nativehttp).
 
 ## Endpoints
+
+> [!CAUTION]
+> I try to maintain a stable interface for POST /mint, but the request/response format for other endpoints are not guaranteed to remain stable.
 
 - **POST /mint**: Interact with the Minter state machine using data provided. See [Interface to the minter state machine](#interface-to-the-minter-state-machine)
     - The request data must be a JSON object including:
