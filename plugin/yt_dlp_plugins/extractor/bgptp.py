@@ -70,11 +70,17 @@ class BGPTPBase(PoTokenProvider, abc.ABC):
                 pot_request=request).read().decode()
 
         r_host = traverse_obj(request.innertube_context, ('client', 'remoteHost'))
-        vm_id = hashlib.sha384(json.dumps([
-            r_host,
-            request.request_source_address,
-            request.request_proxy,
-        ]).encode()).hexdigest() if r_host else secrets.token_hex(48)
+        if r_host:
+            cache_key = [
+                r_host,
+                request.request_source_address,
+                request.request_proxy,
+            ]
+            self.logger.trace(f'vmId cache key: {cache_key}')
+            vm_id = hashlib.sha384(json.dumps(cache_key).encode()).hexdigest()
+        else:
+            self.logger.trace('using random vmId')
+            vm_id = secrets.token_hex(48)
 
         # used for test
         self.logger.info(

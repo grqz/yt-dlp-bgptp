@@ -93,8 +93,7 @@ class BGHTTPPTP(BGPTPBase):
                     headers={'Content-Type': 'application/json'},
                     extensions={'timeout': self._GETPOT_TIMEOUT},
                     proxies={'all': None}),
-                note=f'Generating a {request.context.value} PO Token for '
-                f'{request.internal_client_name} client via BGPTP HTTP server').read()
+                note=False).read()
         except Exception as e:
             raise PoTokenProviderError(
                 f'Error reaching POST /mint (caused by {e!r})')

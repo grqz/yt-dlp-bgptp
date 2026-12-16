@@ -335,8 +335,9 @@ type SessionStatistics = Partial<
         | "tokensMinted"
         | "reqErrors"
         | "challengesExecuted"
-        | "mintersResolved"
+        | "integrityTokenResolved"
         | "integrityTokensStolen"
+        | "itCacheApplied"
         | "autoPrune",
         number
     >
@@ -448,7 +449,7 @@ export class SessionManager {
                 interpreterOverrideDir = null,
                 doLoadInterpFromNetwork = true,
                 minterInitialTtlMs = 900_000,
-                doStealIntegrityToken = true,
+                doStealIntegrityToken = false,
             } = {},
             proxy = {},
             pruneIntervalMs = 300_000,
@@ -776,8 +777,13 @@ export class SessionManager {
             }
         }
 
+        const now = performance.now();
         let tokenMinter: TokenMinter | undefined;
-        if (!bypassCache) tokenMinter = this._minterCache.get(vmId);
+        if (!bypassCache) {
+            tokenMinter = this._minterCache.get(vmId);
+            if (tokenMinter && now > tokenMinter.expiry)
+                tokenMinter = undefined;
+        }
         let resp: PoTokenResponse = {
             vmId,
             state: MinterState.Uninitialised,
@@ -786,7 +792,6 @@ export class SessionManager {
 
         try {
             statem: {
-                const now = performance.now();
                 if (!tokenMinter?.state) {
                     if (!webpage) break statem;
                     workDone = true;
@@ -815,6 +820,7 @@ export class SessionManager {
                         if (bypassCache || now > this.itCache.expiry)
                             break statem;
                         ({ integrityToken, expiry } = this.itCache);
+                        this.counter.inc("itCacheApplied");
                     }
                     workDone = true;
 
@@ -824,7 +830,7 @@ export class SessionManager {
                         expiry,
                         this.logger,
                     );
-                    this.counter.inc("mintersResolved");
+                    this.counter.inc("integrityTokenResolved");
 
                     // if onIntegrityToken succeeded, the token is valid
                     // in this case, we could steal the token as ITs are global

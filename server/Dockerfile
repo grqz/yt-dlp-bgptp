@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y tini
 FROM node:26-bookworm-slim AS install
 USER node
 WORKDIR /app
+RUN mkdir config
 
 COPY package.json package-lock.json ./
 
@@ -48,9 +49,11 @@ ENTRYPOINT [ \
     "/usr/bin/tini", "--", \
     "/usr/local/bin/node", "--permission", "--allow-net", \
     "--allow-fs-read=/app/node_modules", "--allow-fs-read=/app/build/main", \
-    "--allow-fs-read=/usr/bin/ldd", "--allow-addons", \
-    "build/main/main.js"]
-CMD ["--host", "0.0.0.0"]
+    "--allow-fs-read=/usr/bin/ldd", "--allow-fs-read=/app/config", \
+    "--allow-addons", \
+    "build/main/main.js", \
+    "--host", "0.0.0.0"]
+CMD ["--config-dir", "/app/config"]
 
 
 FROM denoland/deno:debian-2.9.9 AS server_deno
@@ -61,6 +64,7 @@ ENV DISABLE_SYSTEM_FONTS_LOAD=1
 ENV DENO_DIR=/app/.cache/deno
 ENV DENO_NO_PROMPT=1 DENO_NO_UPDATE_CHECK=1
 
+RUN mkdir config
 COPY tsconfig.base.json tsconfig.json package.json deno.lock ./
 COPY --from=install --chown=deno:deno /app/node_modules/ node_modules/
 COPY --from=build_base --chown=deno:deno /app/src/main/ src/main/
@@ -73,8 +77,8 @@ EXPOSE 4421
 ENTRYPOINT [ \
     "/tini", "--", \
     "/usr/bin/deno", "run", "--allow-env", \
-    "--allow-read=/app/node_modules", \
-    "--allow-read=/usr/bin/ldd", "--allow-ffi=/app/node_modules", \
+    "--allow-read=/app/node_modules,/usr/bin/ldd,/app/config", "--allow-ffi=/app/node_modules", \
     "--allow-net=www.google.com,0.0.0.0", \
-    "/app/src/main/main.ts"]
-CMD ["--host", "0.0.0.0"]
+    "/app/src/main/main.ts", \
+    "--host", "0.0.0.0"]
+CMD ["--config-dir", "/app/config"]

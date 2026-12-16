@@ -88,7 +88,6 @@ jobs:
           context: git
           images: ${{ env.dockerhub_repo }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=node,enable={{is_default_branch}}
             type=raw,value=${{ steps.build.outputs.version }}-node,enable={{is_default_branch}}
             # add the new git tag only if built on default branch of repository
@@ -102,7 +101,9 @@ jobs:
           context: git
           images: ${{ env.dockerhub_repo }}
           tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=deno,enable={{is_default_branch}}
+            type=raw,value=${{ steps.build.outputs.version }},enable={{is_default_branch}}
             type=raw,value=${{ steps.build.outputs.version }}-deno,enable={{is_default_branch}}
             # add the new git tag only if built on default branch of repository
             type=sha,suffix=-deno

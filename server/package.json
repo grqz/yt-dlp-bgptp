@@ -32,7 +32,8 @@
         "buildmain": "tsc",
         "embed-vm": "npm run buildscripts && node build/scripts/embed_vmbuild.js",
         "embed": "npm run buildvm && npm run embed-vm",
-        "build": "npm run embed && npm run buildmain"
+        "build": "npm run embed && npm run buildmain",
+        "d-build": "deno transpile src/vm/bg.ts > build/vm/bg.js && deno run --allow-read=build/vm/bg.js,package.json --allow-write=src/main/generated/embed.ts src/scripts/embed_vmbuild.ts"
     },
     "dependencies": {
         "@napi-rs/canvas": "^1.2.1",
