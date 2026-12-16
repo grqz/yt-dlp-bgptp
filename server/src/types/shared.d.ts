@@ -1,16 +1,31 @@
-type YoutubeConfig = Record<string, unknown>;
+type YoutubeConfig = {
+    EXPERIMENT_FLAGS: Record<string, unknown>
+} & Record<string, unknown>;
 export type MinterCallback = (contentBinding: string) => string;
 export type AsyncSnapshotFunc = (
     resolve: (snapshot: string) => void,
-    arg: [undefined, undefined, SmuggleData["gaWpso"], undefined],
+    arg: [unknown, undefined, SmuggleData["gaWpso"], undefined],
 ) => void;
 export type ShutdownFunc = () => void;
+export type SnapshotData = {
+    potato: 0,
+    snapshot: string
+} | {
+    potato: 1,
+    request: {
+        challenge: string,
+        engagementType: string,
+        webResponse: string,
+        returnIntegrityToken: true,
+        context: unknown,
+    },
+};
 export type SmuggleData = {
     // host
     hsInfo: string;
     hError: typeof Error;
 
-    hcbSnapshotResolve: (body: string) => void;
+    hcbSnapshotResolve: (body: SnapshotData) => void;
     hcbSnapshotReject: (body: Error) => void;
     hcbMinterResolve: (cb: MinterCallback) => void;
     hcbMinterReject: (cb: Error) => void;
@@ -24,5 +39,5 @@ export type SmuggleData = {
     gaWpso: ((it: Uint8Array) => (contentBinding: Uint8Array) => Uint8Array)[];
     gcbContinue: (this: SmuggleData, hsIT: string) => Promise<void>;
     gcbShutdown: ShutdownFunc;
-    gcbBg: (this: SmuggleData) => Promise<void>;
+    gcbBg: (this: SmuggleData, challenge: string) => Promise<void>;
 };

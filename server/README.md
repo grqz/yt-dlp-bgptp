@@ -74,7 +74,7 @@ A state=0 (`Uninitialised`) in the response usually indicates one of the followi
 - The static cache was enabled and the server managed to retrieve a fresh token (stored in the `poToken` response field) from the static cache before it tries to query the minter cache.
 
 The state `NeedsIntegrityToken` indicates the minter has taken a snapshot and a minter should be available once an integrity token is provided. When the configuration option `core.doStealIntegrityToken` is set to `true` and a cached integrity token for another VM is available, and the client did not provide an integrity token in the request, the server attempts to resolve the integrity token using the one from another VM to transition to state `MinterAvailable`. This might speed up token generation as it reduces the number of round trips. Note that YouTube might not accept the same integrity token for different VMs (any more), and turning this option on can give you 403s.  
-When a response has this state, it is guaranteed to include the field `snapshot`. A client should then use this snapshot to retrieve an integrity token from Google and submit it back to the server in request field `integrityToken` and `itTtlSec`.
+When a response has this state, it is guaranteed to include the field `snapshot`. A client should then use this snapshot to retrieve an integrity token from YouTube and submit it back to the server in request field `integrityToken` and `itTtlSec`.
 
 When a minter is in state `MinterAvailable`, the minter is ready to mint tokens without additional information. A client may use the `contentBinding` request field to specify the content binding to mint the PO Token for. Currently, only one `contentBinding` is allowed at a time. This may not be ideal if a round trip to the server takes long.  
 A response with state `MinterAvailable` will always have a `poToken` field containing the minted token in URL-safe Base64.
@@ -94,29 +94,33 @@ The CLI options are documented in the [repository README](https://github.com/grq
 
 - **POST /mint**: Interact with the Minter state machine using data provided. See [Interface to the minter state machine](#interface-to-the-minter-state-machine)
     - The request data must be a JSON object including:
-        - `vmId`: the 48-byte cache key in lowercase hex to use for the token minter (required).
-        - `content_binding`: The [Content binding](#content-binding) used for minting PO Tokens (required).
-        - `bypassCache`: boolean, when set to true, disables reading from cache. Note that the provider still writes to the cache (optional).
-        - `webpage`: string, the YouTube video/home page (optional, required in state `Uninitialised`).
-        - `integrityToken`: string, the integrity token retrieved from Google's server (optional, required in state `NeedsIntegrityToken` unless `core.doStealIntegrityToken` is enabled and a cached integrity token is available).
-        - `itTtlSec`: number, used only when processing `integrityToken`, specifies the time-to-live for the integrity token in seconds. Set this field to a number less than or equal to zero to disable sharing integrity tokens with other clients (optional).
+        - `vmId`: the 48-byte cache key in lowercase hex to use for the token minter. (required)
+        - `content_binding`: The [Content binding](#content-binding) used for minting PO Tokens. (required)
+        - `bypassCache`: boolean, when set to true, disables reading from cache. Note that the provider still writes to the cache. (optional)
+        - `webpage`: string, the YouTube video/home page. (optional, required in state `Uninitialised`)
+        - `integrityToken`: string, the integrity token retrieved from Google's server. (optional, required in state `NeedsIntegrityToken` unless `core.doStealIntegrityToken` is enabled and a cached integrity token is available)
+        - `itTtlSec`: number, used only when processing `integrityToken`, specifies the time-to-live for the integrity token in seconds. Set this field to a number less than or equal to zero to disable sharing integrity tokens with other clients. (optional)
     - The response is a JSON object containing these fields:
-        - `vmId`: string, the cache key from the client (required).
-        - `error`: string, a description of an error that occurred while processing the request (optional).
-        - `state`: number, the state of the minter (optional).
-        - `snapshot`: string, a snapshot of the VM (optional).
-        - `poToken`: string, the PO token encoded in URL-safe Base64 (optional).
+        - `vmId`: string, the cache key from the client. (required)
+        - `error`: string, a description of an error that occurred while processing the request. (optional)
+        - `state`: number, the state of the minter. (optional)
+        - `snapshot`: object (optional)
+            - `potato`: number, whether the potato experiment is enabled. If 1, the field `request` is required. If 0, the field `snapshot` is required. Other numbers are reserved. (required)
+            - `snapshot`: string, a snapshot of the VM. (optional)
+            - `request`: object containing the request to send to `/att/log` (optional)
+                - `[k: string]`: any. (required)
+        - `poToken`: string, the PO token encoded in URL-safe Base64. (optional)
 - **POST /clearCache**: Clears all cached data on the server and returns the 204 status code.
 - **POST /itInv**: Clears the cached integrity token and returns the 204 status code. Has no effects if the configuration option `core.doStealIntegrityToken` is disabled.
 - **GET /ping**: Ping the server. Responds with a JSON object:
-    - `server_uptime`: number, the uptime of the server process in seconds (optional).
-    - `version`: string, the current server version (required).
-    - `status`: object, contains the diagnostic and statistics generated by the server. Its format is not guaranteed to be stable (optional).
+    - `server_uptime`: number, the uptime of the server process in seconds. (optional)
+    - `version`: string, the current server version. (required)
+    - `status`: object, contains the diagnostic and statistics generated by the server. Its format is not guaranteed to be stable. (optional)
 - **GET /vmsCached**: Returns a JSON array containing all keys for the minter cache:
-    - `[index: number]`: string, the `vmId` of a minter cache entry. The cache entry is not guaranteed to be fresh. Cache keys may be pruned from this array upon expiry (required).
+    - `[index: number]`: string, the `vmId` of a minter cache entry. The cache entry is not guaranteed to be fresh. Cache keys may be pruned from this array upon expiry. (required)
 - **GET /genVisitorData**: **(TO BE REMOVED IN A FUTURE VERSION)** Generates a visitor data with `youtubei.js`. The response JSON object may include _either_ of the following (the keys MUST NOT appear simultaneously):
-    - `visitorData`: string, the visitor data generated (required).
-    - `error`: string, a description of an error encountered during the attempt to generate a visitor data.
+    - `visitorData`: string, the visitor data generated. (required)
+    - `error`: string, a description of an error encountered during the attempt to generate a visitor data. (required)
 
 # Script
 

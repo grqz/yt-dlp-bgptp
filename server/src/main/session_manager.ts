@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { strerror } from "./utils.ts";
-import type { MinterCallback, SmuggleData } from "../types/shared.d.ts";
+import type { MinterCallback, SmuggleData, SnapshotData } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
 // by the time this code gets executed, the top level imports of this module
@@ -58,6 +58,7 @@ interface BGChallengeInfo {
     interpreter: Script;
     program: string;
     ytcfg: object;
+    challenge: string;
 }
 
 const enum MinterState {
@@ -94,11 +95,11 @@ type PotResponseBase =
       }
     | {
           state: MinterState.NeedsIntegrityToken;
-          snapshot: string;
+          snapshot: SnapshotData;
       }
     | {
           state: MinterState.MinterAvailable;
-          snapshot?: string;
+          snapshot?: SnapshotData;
           poToken: string; // urlsafe
       };
 
@@ -118,7 +119,7 @@ class TokenMinter {
         filename: "bg.js",
     });
 
-    private readonly snapshot: PromiseWithResolvers<string>;
+    private readonly snapshot: PromiseWithResolvers<SnapshotData>;
     private readonly minter: PromiseWithResolvers<MinterCallback>;
     private readonly dom: JSDOM;
     private readonly smuggle: SmuggleData;
@@ -144,7 +145,7 @@ class TokenMinter {
         this.t = {
             state: MinterState.Uninitialised,
         };
-        this.snapshot = Promise.withResolvers<string>();
+        this.snapshot = Promise.withResolvers<SnapshotData>();
         this.minter = Promise.withResolvers<MinterCallback>();
 
         this.smuggle = {
@@ -207,12 +208,13 @@ class TokenMinter {
     } {}
 
     public async getSnapshot(
+        challenge: string,
         resp: PoTokenResponse,
     ): Promise<PotResp<MinterState.NeedsIntegrityToken>> {
         this.as<MinterState.Uninitialised>();
 
         const snapshot = await this.wrapGuestError(async () => {
-            this.smuggle.gcbBg();
+            this.smuggle.gcbBg(challenge);
             return await this.snapshot.promise;
         });
 
@@ -581,7 +583,7 @@ export class SessionManager {
             );
             if (!attMatch) throw new Error("Could not match ytAtN challenge");
             const attData = JSON5.parse(attMatch[1] as string);
-            const { bgChallenge } = JSON5.parse(attData.R);
+            const { challenge, bgChallenge } = JSON5.parse(attData.R);
 
             const { program, globalName, interpreterHash } = bgChallenge;
             if (!program || !globalName || !interpreterHash)
@@ -621,6 +623,7 @@ export class SessionManager {
                 globalName,
                 interpreter,
                 ytcfg,
+                challenge,
             };
         } catch (e) {
             throw new Error("Could not get BotGuard challenge", { cause: e });
@@ -796,14 +799,13 @@ export class SessionManager {
                     if (!webpage) break statem;
                     workDone = true;
 
+                    const info = await this.getChallengeInfo(webpage, bypassCache);
                     this._minterCache.set(
                         vmId,
-                        (tokenMinter = new TokenMinter(
-                            await this.getChallengeInfo(webpage, bypassCache),
-                        )),
+                        (tokenMinter = new TokenMinter(info)),
                     );
                     this.counter.inc("challengesExecuted");
-                    resp = await tokenMinter.getSnapshot(resp);
+                    resp = await tokenMinter.getSnapshot(info.challenge, resp);
                     tokenMinter.expiry = now + this.config.minterInitialTtlMs;
                 }
 

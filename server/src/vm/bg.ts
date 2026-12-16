@@ -29,7 +29,13 @@ declare global {
         }
     };
 
-    this.gcbBg = async function (this: SmuggleData) {
+    this.gcbBg = async function (this: SmuggleData, challenge: string) {
+        const engagementType = "ENGAGEMENT_TYPE_INTEGRITY_GENERATION";
+        let { potato } = globalThis.yt.config_.EXPERIMENT_FLAGS;
+        if (potato) {
+            console.warn("secretly disabling potato");
+            potato = 0;
+        }
         const { globalName, program } = this.goInfo;
         try {
             const vm = (globalThis as any)[globalName];
@@ -50,11 +56,27 @@ declare global {
             );
             if (!asnap) throw new this.hError("asnap not found");
             this.gaWpso = [];
-            const resp = await new Promise<string>((resolve) =>
-                asnap(resolve, [undefined, undefined, this.gaWpso, undefined]),
+            const webResponse = await new Promise<string>((resolve) =>
+                asnap(resolve, [potato ? {
+                    c: challenge,
+                    e: engagementType,
+                } : undefined, undefined, this.gaWpso, undefined]),
             );
             if (!this.gaWpso[0]) throw new this.hError("PMD getminter");
-            this.hcbSnapshotResolve(resp);
+            this.hcbSnapshotResolve(
+                potato ? {
+                    potato: 1,
+                    request: {
+                        challenge,
+                        engagementType,
+                        webResponse,
+                        returnIntegrityToken: true,
+                        context: window.yt.config_.INNERTUBE_CONTEXT,
+                    },
+                } : {
+                    potato: 0,
+                    snapshot: webResponse,
+                });
         } catch (e) {
             return this.hcbSnapshotReject(handleErr(e));
         }

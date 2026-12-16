@@ -3,6 +3,7 @@ from __future__ import annotations
 __version__ = '0.0.2'
 
 import abc
+import base64
 import hashlib
 import json
 import secrets
@@ -17,7 +18,7 @@ from yt_dlp.extractor.youtube.pot.provider import (
 )
 from yt_dlp.extractor.youtube.pot.utils import WEBPO_CLIENTS, get_webpo_content_binding
 from yt_dlp.networking.common import Request
-from yt_dlp.utils.traversal import traverse_obj
+from yt_dlp.utils.traversal import require, traverse_obj
 
 
 class BGPTPBase(PoTokenProvider, abc.ABC):
@@ -32,7 +33,8 @@ class BGPTPBase(PoTokenProvider, abc.ABC):
     )
     _GETPOT_TIMEOUT = 20.0
     # hardcoded API key that has been used by youtube for years
-    REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo'
+    _REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo'
+    _UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)'
 
     def _check_version(self, got_version: str, *, default='unknown', name) -> bool:
         def _major(version):
@@ -106,28 +108,50 @@ class BGPTPBase(PoTokenProvider, abc.ABC):
             if not i:
                 if snap := resp.get('snapshot'):
                     req.update(self._generate_it(request, snap))
+                    l = len(base64.urlsafe_b64decode(req['integrityToken']))
+                    if l >= 69:
+                        self.logger.warning(f'ITL!got integrity token length {l}')
                 req.pop('bypassCache')  # the cache should've been updated
         raise PoTokenProviderError(
             f'Did not get a poToken in two iterations. '
             f'Responses: {dbg_resps}')
 
-    def _generate_it(self, request: PoTokenRequest, snapshot: str) -> dict[str, str | int]:
-        resp = self._request_webpage(Request(
-            'https://jnn-pa.googleapis.com/$rpc/google.internal.waa.v1.Waa/GenerateIT',
-            data=json.dumps([self.REQUEST_KEY, snapshot]).encode(),
-            headers={
-                'Content-Type': 'application/json+protobuf',
-                'X-Goog-Api-Key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
-                'X-User-Agent': 'grpc-web-javascript/0.1',
-                'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)',
-            }), request, note='Generating an integrity token').read()
-        jresp = json.loads(resp)
-        if jresp[0] is None:
-            raise PoTokenProviderError('Got null integrityToken')
-        return {
-            'integrityToken': jresp[0],
-            'itTtlSec': jresp[1],
-        }
+    def _generate_it(self, request: PoTokenRequest, snapdata: dict[str, dict]) -> dict[str, str | int]:
+        potato = snapdata.pop('potato')
+        if potato == 1:
+            req = snapdata['request']
+            req['context'] = request.innertube_context
+            resp = self._request_webpage(Request(
+                'https://www.youtube.com/youtubei/v1/att/log?prettyPrint=false',
+                data=json.dumps(req).encode(),
+                headers={
+                    'Content-Type': 'application/json',
+                    'User-Agent': self._UA,
+                }), request, note='Generating an integrity token (potato)').read()
+            return traverse_obj(resp, ({json.loads}, 'integrityToken', {
+                'integrityToken': ('integrityToken', {require('integrityToken')}),
+                'itTtlSec': 'estimatedTtlSecs',
+            }))
+        elif potato == 0:
+            self.logger.debug('no potatoes for me :(')
+            resp = self._request_webpage(Request(
+                'https://www.youtube.com/api/jnn/v1/GenerateIT',
+                data=json.dumps([self._REQUEST_KEY, snapdata['snapshot']]).encode(),
+                headers={
+                    'Content-Type': 'application/json+protobuf',
+                    'X-Goog-Api-Key': 'AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw',
+                    'X-User-Agent': 'grpc-web-javascript/0.1',
+                    'User-Agent': self._UA
+                }), request, note='Generating an integrity token').read()
+            jresp = json.loads(resp)
+            if jresp[0] is None:
+                raise PoTokenProviderError('Got null integrityToken')
+            return {
+                'integrityToken': jresp[0],
+                'itTtlSec': jresp[1],
+            }
+        else:
+            raise PoTokenProviderError(f'potato {potato} is reserved')
 
     def _send_req(
         self,
