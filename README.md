@@ -161,13 +161,13 @@ Run the server with the selected JavaScript runtime with the following command i
 Deno, Linux:
 
 ```shell
-deno run --no-prompt --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules,/usr/bin/ldd src/main/main.ts [OPTIONS]
+deno run --no-prompt --allow-env "--allow-net=www.google.com,[::1],127.0.0.1" --allow-ffi=node_modules --allow-read=node_modules,/usr/bin/ldd src/main/main.ts [OPTIONS]
 ```
 
 Deno, Non-Linux:
 
 ```shell
-deno run --no-prompt --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules src/main/main.ts [OPTIONS]
+deno run --no-prompt --allow-env "--allow-net=www.google.com,[::1],127.0.0.1" --allow-ffi=node_modules --allow-read=node_modules src/main/main.ts [OPTIONS]
 ```
 
 Node.js version >= 25, Linux:
