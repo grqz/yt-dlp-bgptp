@@ -2,12 +2,12 @@
 
 Editable `pip install` is recommended for local development. Run this to install the plugin, its development dependencies, and yt-dlp nightly:
 ```shell
-(cd plugin && pip install -e . --group dev --pre "yt-dlp[nightly]")
+(pushd plugin && pip install -e . --group dev --pre "yt-dlp[nightly]" && popd)
 ```
 
 If you haven't installed the `devDependencies` for the server, install them:
 ```shell
-npm ci
+(pushd server && npm ci && popd)
 ```
 
 ## Coding conventions
@@ -23,7 +23,7 @@ Please format your code by running this script below before you push a commit:
 ruff check --fix plugin/
 autopep8 --in-place plugin/
 
-(cd server && npm run fmt)
+(pushd server && npm run fmt && popd)
 ```
 
 If you don't want the code formatter to fix your code automatically, you may check if there's any problem with your code with this script:
@@ -32,7 +32,7 @@ If you don't want the code formatter to fix your code automatically, you may che
 ruff check plugin/
 autopep8 plugin/
 
-(cd server && npm run fmtc)
+(pushd server && npm run fmtc && popd)
 ```
 
 ### **Provider Server**(TypeScript):

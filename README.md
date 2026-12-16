@@ -200,12 +200,12 @@ To stop the server, simply send a Ctrl-C break or a signal to the process.
 
 - `-p, --port <PORT>`: The port on which the server listens.
 - `-H, --host <HOST>`: Host/IP to listen on. Repeat it or separate values with commas to bind multiple addresses. Defaults to localhost only (`127.0.0.1` and `::1`).
-- `--config-dir <path to config directory>`: A directory containing a `config.json5` file used to configure the server. Note that for the server to access the configuration, you must add it to the `--allow-read` comma separated list (Deno), or add a `--allow-fs-read=/path/to/your/config/dir`.
+- `--config-dir <path to config directory>`: A directory containing a `config.json5` file used to configure the server. Note that for the server to access the configuration, you must add it to the `--allow-read` comma separated list (Deno), or add a `--allow-fs-read=/path/to/your/config/dir` (Node.js).
 
 #### (c) Script
 
 > [!IMPORTANT]
-> This method is not recommended for concurrent usage. Every yt-dlp call incurs the overhead of spawning a new JavaScript runtime process. Also, this method could not share its cache across yt-dlp calls or parallel yt-dlp processes.
+> This method is **NOT** recommended for concurrent usage. Every yt-dlp call incurs the overhead of spawning a new JavaScript runtime process. Also, this method could not share its cache across yt-dlp calls or parallel yt-dlp processes.
 
 Make sure either `node` or `deno` is available to yt-dlp's JavaScript Runtime Framework. This means if you're using Node.js or you don't have `deno` or `node` in your `PATH`, you will need to pass a `--js-runtimes RUNTIME[:PATH]` to yt-dlp. To force Node.js, use `--no-js-runtimes --js-runtimes node`.
 
