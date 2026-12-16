@@ -116,6 +116,7 @@ class BGScriptPTPBase(BGPTPBase, abc.ABC):
             **os.environ,
             # @napi-rs/canvas
             'DISABLE_SYSTEM_FONTS_LOAD': '1',
+            'TZ': 'America/New_York',
         }
 
     def _jsrt_path_impl(self) -> str | None:

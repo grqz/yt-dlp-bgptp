@@ -101,6 +101,7 @@ class TestBgptpNativeHTTPDeno(GetIEMixin, TestBgptpNativeHTTP):
                 'DENO_NO_UPDATE_CHECK': '1',
                 'FORCE_COLOR': 'false',
                 'DISABLE_SYSTEM_FONTS_LOAD': '1',
+                'TZ': 'America/New_York',
             },
         })
 
@@ -167,6 +168,7 @@ class TestBgptpNativeHTTPNode(GetIEMixin, TestBgptpNativeHTTP):
             'env': {
                 **os.environ,
                 'DISABLE_SYSTEM_FONTS_LOAD': '1',
+                'TZ': 'America/New_York',
             },
         })
 

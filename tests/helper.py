@@ -147,10 +147,13 @@ class TestBgptpScript(unittest.TestCase, abc.ABC):
             bypass_cache=bypass_cache,
             **kw)
 
-    def _check_urlsafe(self, b64: str):
+    def _check_urlsafe_b64(self, b64: str, blen: int | None = None):
         self.assertIsNotNone(re.fullmatch(r'[a-zA-Z\d_\-]+={,2}', b64))
+        if blen is not None:
+            self.assertEqual(len(b64), blen)
+        decoded = base64.urlsafe_b64decode(b64)
         self.assertEqual(
-            base64.urlsafe_b64encode(base64.urlsafe_b64decode(b64)),
+            base64.urlsafe_b64encode(decoded),
             b64.encode())
 
     def test_invalid_vm_id(self):
@@ -198,10 +201,11 @@ class TestBgptpScript(unittest.TestCase, abc.ABC):
 
     def test_b64_format(self):
         pot = self.PTP.request_pot(self._webpo_req(CONTENT_BINDING, 'player')).po_token
-        self._check_urlsafe(pot)
         self.assertIn(
             'Generating a player PO Token for web client',
             self.LOGGER.messages['info'])
+        # self._check_urlsafe_b64(pot, 120)
+        self._check_urlsafe_b64(pot)
         self.assertTrue(pot.startswith('Ml'))  # video id
 
     def test_visitor_data(self):
@@ -213,10 +217,10 @@ class TestBgptpScript(unittest.TestCase, abc.ABC):
             'cHRYX3BqanZtOTVEalQtQ1EzNDFWUERicFZaWE45NTZpaWhXcWNvQlRKRkFSeFk5V2'
             '9nZ194bXVNSUJKWFpjenBPajd3SzQybmlYLTI0MEN1ZzE4NnBUQU1SeDVMckZNR0F1'
             'SnV3UWl4anlPZklWMTlXSi1oQ0tkMnVFc0JSSlh3N2FlWm9F')).po_token
-        self._check_urlsafe(pot)
         self.assertIn(
             'Generating a gvs PO Token for web client',
             self.LOGGER.messages['info'])
+        self._check_urlsafe_b64(pot)
 
     @classmethod
     def tearDownClass(cls):

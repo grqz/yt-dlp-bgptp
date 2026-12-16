@@ -40,6 +40,7 @@ RUN npm run buildmain
 
 FROM install AS server_node
 ENV DISABLE_SYSTEM_FONTS_LOAD=1
+ENV TZ=America/New_York
 
 COPY --from=install_tini /usr/bin/tini /usr/bin/tini
 COPY --from=build_node /app/build/main /app/build/main
@@ -61,6 +62,7 @@ USER deno
 WORKDIR /app
 # needed for @napi-rs/canvas
 ENV DISABLE_SYSTEM_FONTS_LOAD=1
+ENV TZ=America/New_York
 ENV DENO_DIR=/app/.cache/deno
 ENV DENO_NO_PROMPT=1 DENO_NO_UPDATE_CHECK=1
 

@@ -144,12 +144,12 @@ Export a environment variable:
 
 POSIX shell:
 ```sh
-export DISABLE_SYSTEM_FONTS_LOAD=1
+export TZ=America/New_York DISABLE_SYSTEM_FONTS_LOAD=1
 ```
 
 Windows cmd:
 ```cmd
-set DISABLE_SYSTEM_FONTS_LOAD=1
+set TZ=America/New_York & set DISABLE_SYSTEM_FONTS_LOAD=1
 ```
 
 Run the server with the selected JavaScript runtime with the following command in the same shell you ran the command above. Replace `[OPTIONS]` with the server command line options. For example, replace it with `--port 8080` to run the server on port 8080.
@@ -161,13 +161,13 @@ Run the server with the selected JavaScript runtime with the following command i
 Deno, Linux:
 
 ```shell
-deno run --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules,/usr/bin/ldd src/main/main.ts [OPTIONS]
+deno run --no-prompt --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules,/usr/bin/ldd src/main/main.ts [OPTIONS]
 ```
 
 Deno, Non-Linux:
 
 ```shell
-deno run --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules src/main/main.ts [OPTIONS]
+deno run --no-prompt --allow-env --allow-net=www.google.com,[::1],127.0.0.1 --allow-ffi=node_modules --allow-read=node_modules src/main/main.ts [OPTIONS]
 ```
 
 Node.js version >= 25, Linux:
