@@ -2,7 +2,7 @@
 
 A configuration directory can be specified on the CLI with `--config-dir <path to config>` for both the script and the server. If a directory is specified and a `config.json5` file exists within the configuration directory, it's parsed as [JSON5](https://json5.org/) and as a `SessionManagerConfig`:
 
-```ts
+```typescript
 export type ProxyConfig = {
     proxy?: string;
     sourceAddress?: string;
@@ -37,7 +37,7 @@ Defaults:
 > [!NOTE]
 > Numeric separators (the underscore in `1_000`) are a feature of ECMAScript 2021 and are not supported by JSON5.
 
-```ts
+```typescript
 {
     core: {
         staticCacheTtlMs = 21600_000,
