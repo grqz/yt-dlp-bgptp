@@ -1,5 +1,5 @@
 type YoutubeConfig = {
-    EXPERIMENT_FLAGS: Record<string, unknown>
+    EXPERIMENT_FLAGS: Record<string, unknown>;
 } & Record<string, unknown>;
 export type MinterCallback = (contentBinding: string) => string;
 export type AsyncSnapshotFunc = (
@@ -7,19 +7,21 @@ export type AsyncSnapshotFunc = (
     arg: [unknown, undefined, SmuggleData["gaWpso"], undefined],
 ) => void;
 export type ShutdownFunc = () => void;
-export type SnapshotData = {
-    potato: 0,
-    snapshot: string
-} | {
-    potato: 1,
-    request: {
-        challenge: string,
-        engagementType: string,
-        webResponse: string,
-        returnIntegrityToken: true,
-        context: unknown,
-    },
-};
+export type SnapshotData =
+    | {
+          potato: 0;
+          snapshot: string;
+      }
+    | {
+          potato: 1;
+          request: {
+              challenge: string;
+              engagementType: string;
+              webResponse: string;
+              returnIntegrityToken: true;
+              context: unknown;
+          };
+      };
 export type SmuggleData = {
     // host
     hsInfo: string;

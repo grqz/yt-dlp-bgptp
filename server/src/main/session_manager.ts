@@ -9,7 +9,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve as resolvePath } from "node:path";
 import { strerror } from "./utils.ts";
-import type { MinterCallback, SmuggleData, SnapshotData } from "../types/shared.d.ts";
+import type {
+    MinterCallback,
+    SmuggleData,
+    SnapshotData,
+} from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
 // by the time this code gets executed, the top level imports of this module
@@ -799,7 +803,10 @@ export class SessionManager {
                     if (!webpage) break statem;
                     workDone = true;
 
-                    const info = await this.getChallengeInfo(webpage, bypassCache);
+                    const info = await this.getChallengeInfo(
+                        webpage,
+                        bypassCache,
+                    );
                     this._minterCache.set(
                         vmId,
                         (tokenMinter = new TokenMinter(info)),

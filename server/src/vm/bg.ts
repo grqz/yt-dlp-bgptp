@@ -57,26 +57,36 @@ declare global {
             if (!asnap) throw new this.hError("asnap not found");
             this.gaWpso = [];
             const webResponse = await new Promise<string>((resolve) =>
-                asnap(resolve, [potato ? {
-                    c: challenge,
-                    e: engagementType,
-                } : undefined, undefined, this.gaWpso, undefined]),
+                asnap(resolve, [
+                    potato
+                        ? {
+                              c: challenge,
+                              e: engagementType,
+                          }
+                        : undefined,
+                    undefined,
+                    this.gaWpso,
+                    undefined,
+                ]),
             );
             if (!this.gaWpso[0]) throw new this.hError("PMD getminter");
             this.hcbSnapshotResolve(
-                potato ? {
-                    potato: 1,
-                    request: {
-                        challenge,
-                        engagementType,
-                        webResponse,
-                        returnIntegrityToken: true,
-                        context: window.yt.config_.INNERTUBE_CONTEXT,
-                    },
-                } : {
-                    potato: 0,
-                    snapshot: webResponse,
-                });
+                potato
+                    ? {
+                          potato: 1,
+                          request: {
+                              challenge,
+                              engagementType,
+                              webResponse,
+                              returnIntegrityToken: true,
+                              context: window.yt.config_.INNERTUBE_CONTEXT,
+                          },
+                      }
+                    : {
+                          potato: 0,
+                          snapshot: webResponse,
+                      },
+            );
         } catch (e) {
             return this.hcbSnapshotReject(handleErr(e));
         }
