@@ -2,7 +2,7 @@
 
 Editable `pip install` is recommended for local development. Run this to install the plugin, its development dependencies, and yt-dlp nightly:
 ```shell
-(pushd plugin && pip install -e . --group dev --pre "yt-dlp[nightly]" && popd)
+(pushd plugin && pip install -e . --group dev --pre "yt-dlp[default]" && popd)
 ```
 
 If you haven't installed the `devDependencies` for the server, install them:
