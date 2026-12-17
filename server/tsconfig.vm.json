@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "./build/vm",
+        "module": "preserve",
+        "rootDir": "src/vm",
+        "types": []
+    },
+    "include": ["./src/vm/**/*", "./src/types/shared.d.ts"]
+}

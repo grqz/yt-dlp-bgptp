@@ -2,9 +2,9 @@
 import * as path from "node:path";
 import * as fs from "node:fs";
 
-const serverHome = path.resolve(import.meta.dirname, "..");
+const serverHome = path.resolve(import.meta.dirname, "..", "..");
 
-function getDenoPkgs(lockfile) {
+function getDenoPkgs(lockfile: any) {
     const pkgs: Record<string, string> = {};
     const { version, npm } = lockfile;
     if (version !== "4" && version !== "5")
@@ -15,18 +15,20 @@ function getDenoPkgs(lockfile) {
         const other = pkgs[integrity];
         if (other && other !== name)
             throw new Error(
-                `Duplicate integrity for ${name} and ${other}: ${integrity}`);
+                `Duplicate integrity for ${name} and ${other}: ${integrity}`,
+            );
         pkgs[integrity] = name;
     }
     return pkgs;
 }
 
-function getNodePkgs(lockfile) {
+function getNodePkgs(lockfile: any) {
     const pkgs: Record<string, string> = {};
-    const { lockfileVersion: version , packages: npm } = lockfile;
+    const { lockfileVersion: version, packages: npm } = lockfile;
     if (version !== 3)
         throw new Error(
-            `Unsupported package-lock.json lockfile version ${version}`);
+            `Unsupported package-lock.json lockfile version ${version}`,
+        );
 
     for (const name in npm) {
         if (!name.length) continue;
@@ -36,7 +38,8 @@ function getNodePkgs(lockfile) {
         const other = pkgs[integrity];
         if (other && other !== pkgSpec)
             throw new Error(
-                `Duplicate integrity for ${pkgSpec} and ${other}: ${integrity}`);
+                `Duplicate integrity for ${pkgSpec} and ${other}: ${integrity}`,
+            );
         pkgs[integrity] = pkgSpec;
     }
     return pkgs;
@@ -48,8 +51,13 @@ try {
     const denoLock = JSON.parse(fs.readFileSync(denoPath).toString());
 
     const denoPkgs = getDenoPkgs(denoLock);
-    const nodePkgs = getNodePkgs(JSON.parse(fs.readFileSync(path.resolve(
-        serverHome, "package-lock.json")).toString()));
+    const nodePkgs = getNodePkgs(
+        JSON.parse(
+            fs
+                .readFileSync(path.resolve(serverHome, "package-lock.json"))
+                .toString(),
+        ),
+    );
 
     for (const denoIt in denoPkgs)
         if (!(denoIt in nodePkgs)) {
