@@ -1,6 +1,6 @@
 # Configuration File
 
-A configuration directory can be specified on the CLI with `--config-dir <path to config>` for both the script and the server. If a directory is specified and a `config.json5` file exists within the configuration directory, it's parsed as [JSON5](https://json5.org/) and as a `SessionManagerConfig`:
+A configuration directory can be specified on the CLI with `--config-dir <path to config>` for both the script and the server. If a directory is specified and a `config.json5` file exists within the configuration directory, it's parsed as a [JSON5](https://json5.org/) representation of `SessionManagerConfig`:
 
 ```typescript
 export type ProxyConfig = {
@@ -104,10 +104,10 @@ The CLI options are documented in the [repository README](https://github.com/grq
         - `vmId`: string, the cache key from the client. (required)
         - `error`: string, a description of an error that occurred while processing the request. (optional)
         - `state`: number, the state of the minter. (optional)
-        - `snapshot`: object (optional)
+        - `snapshot`: object. (optional)
             - `potato`: number, whether the potato experiment is enabled. If 1, the field `request` is required. If 0, the field `snapshot` is required. Other numbers are reserved. (required)
             - `snapshot`: string, a snapshot of the VM. (optional)
-            - `request`: object containing the request to send to `/att/log` (optional)
+            - `request`: object containing the request to send to `/att/log`. (optional)
                 - `[k: string]`: any. (required)
         - `poToken`: string, the PO token encoded in URL-safe Base64. (optional)
 - **POST /clearCache**: Clears all cached data on the server and returns the 204 status code.
@@ -139,6 +139,7 @@ The script tries to parse each line piped to its stdin as a JSON request. The JS
 # Environment Variables
 
 - **DISABLE_SYSTEM_FONTS_LOAD**: Setting it to 1 tells the `@napi-rs/canvas` not to read the home directory. This is the desired behaviour as we want to expose as few permissions as possible to the provider.
+- **TZ**: It's not recommended to leave this variable unset or set to `UTC` because this might indicate the use of a container. You can set it to something like `America/New_York`.
 
 # Content Binding
 
