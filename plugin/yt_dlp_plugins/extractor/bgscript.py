@@ -293,6 +293,8 @@ class BGScriptPTPBase(BGPTPBase, abc.ABC):
                 self.logger.warning(f'got extra output of {len(out)} bytes')
             if b'Not implemented: HTMLCanvasElement\'s' in err:
                 self.logger.warning('canvas absent! check your installation')
+            if b'disabling potato' in err:
+                self.logger.info('forced potato=false')
             self.logger.trace(f'script stderr: {err.decode()}')
             if self._subproc.returncode:
                 self.logger.warning(f'non-zero return code: {self._subproc.returncode}')
