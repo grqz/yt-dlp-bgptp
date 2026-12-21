@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "./build/scripts",
+        "module": "node20",
+        "moduleResolution": "node16",
+        "rootDir": "src/scripts"
+    },
+    "include": ["./src/scripts/**/*"]
+}

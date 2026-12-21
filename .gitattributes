@@ -1,0 +1,3 @@
+/server/deno.lock linguist-generated -diff
+/server/package-lock.json linguist-generated -diff
+/.github/workflows/actions.lock linguist-generated -diff
