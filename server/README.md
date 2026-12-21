@@ -17,6 +17,7 @@ export type CoreConfig = {
     doLoadInterpFromNetwork: boolean;
     minterInitialTtlMs: number;
     doStealIntegrityToken: boolean;
+    doForceNoPotato: boolean;
 };
 
 export type SessionManagerConfig = {
@@ -47,6 +48,7 @@ Defaults:
         doLoadInterpFromNetwork = true,
         minterInitialTtlMs = 900_000,
         doStealIntegrityToken = false,
+        doForceNoPotato = true,
     } = {},
     proxy = {},
     pruneIntervalMs = 300_000,

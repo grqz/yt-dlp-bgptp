@@ -32,7 +32,7 @@ declare global {
     this.gcbBg = async function (this: SmuggleData, challenge: string) {
         const engagementType = "ENGAGEMENT_TYPE_INTEGRITY_GENERATION";
         let { potato } = globalThis.yt.config_.EXPERIMENT_FLAGS;
-        if (potato) {
+        if (potato && this.hbDoForceNoPotato) {
             this.hcbLog("secretly disabling potato");
             potato = 0;
         }

@@ -157,7 +157,11 @@ class TokenMinter {
         },
     );
 
-    public constructor(chInfo: BGChallengeInfo, logger: Logger) {
+    public constructor(
+        chInfo: BGChallengeInfo,
+        logger: Logger,
+        config: CoreConfig,
+    ) {
         this.smuggle = {
             hsInfo: JSON.stringify(chInfo),
             hError: Error,
@@ -166,6 +170,7 @@ class TokenMinter {
             hcbMinterResolve: this.minter.resolve,
             hcbMinterReject: this.minter.reject,
             hcbLog: logger.log,
+            hbDoForceNoPotato: config.doForceNoPotato,
         } as SmuggleData;
 
         const ctx = this.dom.getInternalVMContext();
@@ -396,6 +401,7 @@ export type CoreConfig = {
     doLoadInterpFromNetwork: boolean;
     minterInitialTtlMs: number;
     doStealIntegrityToken: boolean;
+    doForceNoPotato: boolean;
 };
 
 export type SessionManagerConfig = {
@@ -452,6 +458,7 @@ export class SessionManager {
                 doLoadInterpFromNetwork = true,
                 minterInitialTtlMs = 900_000,
                 doStealIntegrityToken = false,
+                doForceNoPotato = true,
             } = {},
             proxy = {},
             pruneIntervalMs = 300_000,
@@ -471,6 +478,7 @@ export class SessionManager {
             doLoadInterpFromNetwork,
             minterInitialTtlMs,
             doStealIntegrityToken,
+            doForceNoPotato,
         };
         this.bgFetch = this.getFetch(
             proxy,
@@ -805,7 +813,7 @@ export class SessionManager {
                     );
                     this._minterCache.set(
                         vmId,
-                        (tokenMinter = new TokenMinter(info, this.logger)),
+                        (tokenMinter = new TokenMinter(info, this.logger, this.config)),
                     );
                     this.counter.inc("challengesExecuted");
                     resp = await tokenMinter.getSnapshot(info.challenge, resp);

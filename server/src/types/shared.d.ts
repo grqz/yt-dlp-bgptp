@@ -32,6 +32,7 @@ export type SmuggleData = {
     hcbMinterResolve: (cb: MinterCallback) => void;
     hcbMinterReject: (cb: Error) => void;
     hcbLog: (msg: string) => void;
+    hbDoForceNoPotato: boolean;
 
     // guest
     goInfo: {
