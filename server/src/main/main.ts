@@ -43,7 +43,7 @@ httpServer.use((request, response, next) => {
     }
     next();
 });
-httpServer.use(express.json({ limit: "3mb" }));
+httpServer.use(express.json({ limit: "5mb" }));
 
 // Bind the IPv6 and IPv4 localhost addresses as separate sockets, with the
 // IPv6 one restricted to IPv6 so the two never overlap. Every address is
