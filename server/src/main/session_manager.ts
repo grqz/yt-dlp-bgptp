@@ -1,3 +1,6 @@
+// make sure canvas is installed
+import "@napi-rs/canvas";
+
 import axios, { type AxiosRequestConfig } from "axios";
 import JSON5 from "json5";
 import { Agent } from "node:https";
@@ -16,9 +19,6 @@ import type {
 } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
-// by the time this code gets executed, the top level imports of this module
-// will already have run. JSDOM eagerly transitively imports @napi-rs/canvas
-// already so we can safely drop the permissions.
 const myDeno = (globalThis as any).Deno;
 if ((globalThis as any).Deno !== undefined) {
     myDeno.permissions.revokeSync({ name: "ffi" });
@@ -123,35 +123,29 @@ class TokenMinter {
         filename: "bg.js",
     });
 
-    private readonly snapshot: PromiseWithResolvers<SnapshotData>;
-    private readonly minter: PromiseWithResolvers<MinterCallback>;
-    private readonly dom: JSDOM;
+    private readonly snapshot = Promise.withResolvers<SnapshotData>();
+    private readonly minter = Promise.withResolvers<MinterCallback>();
     private readonly smuggle: SmuggleData;
-    public readonly t: TokenMinterData;
-    public expiry: number;
+    public readonly t = {
+        state: MinterState.Uninitialised,
+    } as TokenMinterData;
+    public expiry = -1;
+    private readonly dom = new JSDOM(
+        '<!DOCTYPE html><html lang="en"><head><title>yt-dlp wins!</title></head><body></body></html>',
+        {
+            url: "https://www.youtube.com/",
+            referrer: "https://www.youtube.com/",
+            runScripts: "outside-only",
+            pretendToBeVisual: true,
+            resources: {
+                // from bgutils-js
+                userAgent:
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)",
+            },
+        },
+    );
 
     public constructor(chInfo: BGChallengeInfo) {
-        this.expiry = -1;
-        this.dom = new JSDOM(
-            '<!DOCTYPE html><html lang="en"><head><title>yt-dlp wins!</title></head><body></body></html>',
-            {
-                url: "https://www.youtube.com/",
-                referrer: "https://www.youtube.com/",
-                runScripts: "outside-only",
-                pretendToBeVisual: true,
-                resources: {
-                    // from bgutils-js
-                    userAgent:
-                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)",
-                },
-            },
-        );
-        this.t = {
-            state: MinterState.Uninitialised,
-        };
-        this.snapshot = Promise.withResolvers<SnapshotData>();
-        this.minter = Promise.withResolvers<MinterCallback>();
-
         this.smuggle = {
             hsInfo: JSON.stringify(chInfo),
             hError: Error,
@@ -162,7 +156,6 @@ class TokenMinter {
         } as SmuggleData;
 
         const ctx = this.dom.getInternalVMContext();
-
         this.wrapGuestError(() => {
             TokenMinter.bg
                 .runInContext(ctx, { timeout: 3000 })
