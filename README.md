@@ -209,6 +209,10 @@ To stop the server, simply send a Ctrl-C break or a signal to the process.
 
 Make sure either `node` or `deno` is available to yt-dlp's JavaScript Runtime Framework. This means if you're using Node.js or you don't have `deno` or `node` in your `PATH`, you will need to pass a `--js-runtimes RUNTIME[:PATH]` to yt-dlp. To force Node.js, use `--no-js-runtimes --js-runtimes node`.
 
+The configuration directory for the script is at:
+1. `${XDG_CONFIG_HOME}/yt-dlp-bgptp` if XDG_CONFIG_HOME is set
+2. `~/.config/yt-dlp-bgptp` otherwise
+
 ## Usage
 
 ### Using (a) or (b) HTTP Server
