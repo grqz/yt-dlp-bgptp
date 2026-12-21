@@ -123,15 +123,20 @@ class TokenMinter {
         filename: "bg.js",
     });
     // NOTE: this uses the console instead of Logger
-    private static readonly virtualConsole = new VirtualConsole().on("jsdomError", (e) => {
-        console.error(
-            (e as any).type === "unhandled-exception" ? (e.cause as Error).stack : e.message,
-        );
-    }).on("trace", (...args) => {
-        console.trace("vm trace:", ...args);
-    }).on("debug", (...args) => {
-        console.warn("vm debug:", ...args);
-    });
+    private static readonly virtualConsole = new VirtualConsole()
+        .on("jsdomError", (e) => {
+            console.error(
+                (e as any).type === "unhandled-exception"
+                    ? (e.cause as Error).stack
+                    : e.message,
+            );
+        })
+        .on("trace", (...args) => {
+            console.trace("vm trace:", ...args);
+        })
+        .on("debug", (...args) => {
+            console.warn("vm debug:", ...args);
+        });
 
     private readonly snapshot = Promise.withResolvers<SnapshotData>();
     private readonly minter = Promise.withResolvers<MinterCallback>();
@@ -192,8 +197,7 @@ class TokenMinter {
     }
 
     private rethrow(e: any): never {
-        if (e instanceof Error)
-            throw e;
+        if (e instanceof Error) throw e;
         throw new Error(e?.message ?? "Guest error", { cause: e });
     }
     private wrapGuestError<T>(cb: () => Promise<T>): Promise<T>;
@@ -380,8 +384,9 @@ class Logger {
 
     constructor(verbose: boolean) {
         const log = (message: string) => {
-            process.stderr.write(`${message}\n`);
-        }, nop = ()=>{};
+                process.stderr.write(`${message}\n`);
+            },
+            nop = () => {};
 
         this.debug = verbose ? log : nop;
         this.log = log;
@@ -814,7 +819,11 @@ export class SessionManager {
                     );
                     this._minterCache.set(
                         vmId,
-                        (tokenMinter = new TokenMinter(info, this.logger, this.config)),
+                        (tokenMinter = new TokenMinter(
+                            info,
+                            this.logger,
+                            this.config,
+                        )),
                     );
                     this.counter.inc("challengesExecuted");
                     resp = await tokenMinter.getSnapshot(info.challenge, resp);
