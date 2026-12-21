@@ -1,11 +1,13 @@
 import tseslint from "typescript-eslint";
+import { defineConfig, globalIgnores } from "eslint/config";
 import eslint from "@eslint/js";
 import NoWarningsEslintPlugin from "eslint-plugin-only-warn";
 import EslintPrettierPlugin from "eslint-config-prettier";
 
-export default tseslint.config(
+export default defineConfig(
+    globalIgnores(["src/main/generated"]),
     eslint.configs.recommended,
-    ...tseslint.configs.recommended,
+    tseslint.configs.recommended,
     EslintPrettierPlugin,
     {
         plugins: { "no-warning": NoWarningsEslintPlugin },
