@@ -33,7 +33,7 @@ declare global {
         const engagementType = "ENGAGEMENT_TYPE_INTEGRITY_GENERATION";
         let { potato } = globalThis.yt.config_.EXPERIMENT_FLAGS;
         if (potato) {
-            console.warn("secretly disabling potato");
+            this.hcbLog("secretly disabling potato");
             potato = 0;
         }
         const { globalName, program } = this.goInfo;
@@ -94,6 +94,7 @@ declare global {
 
     this.gcbContinue = async function (this: SmuggleData, hsIT: string) {
         try {
+            this.hcbLog(hsIT);
             const it = new Uint8Array(
                 [...hsIT].map((char) => char.charCodeAt(0)),
             );

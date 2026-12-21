@@ -5,7 +5,7 @@ import axios, { type AxiosRequestConfig } from "axios";
 import JSON5 from "json5";
 import { Agent } from "node:https";
 import { ProxyAgent } from "proxy-agent";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import { Innertube } from "youtubei.js";
 import { Script } from "node:vm";
 import { existsSync, readFileSync } from "node:fs";
@@ -122,6 +122,12 @@ class TokenMinter {
     private static readonly bg = new Script(vmScriptText, {
         filename: "bg.js",
     });
+    private static readonly virtualConsole = new VirtualConsole().on("jsdomError", (e) => {
+        // NOTE: we use the console instead of Logger here
+        console.error(
+            (e as any).type === "unhandled-exception" ? (e.cause as Error).stack : e.message,
+        );
+    });
 
     private readonly snapshot = Promise.withResolvers<SnapshotData>();
     private readonly minter = Promise.withResolvers<MinterCallback>();
@@ -130,6 +136,7 @@ class TokenMinter {
         state: MinterState.Uninitialised,
     } as TokenMinterData;
     public expiry = -1;
+
     private readonly dom = new JSDOM(
         '<!DOCTYPE html><html lang="en"><head><title>yt-dlp wins!</title></head><body></body></html>',
         {
@@ -142,10 +149,11 @@ class TokenMinter {
                 userAgent:
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36(KHTML, like Gecko)",
             },
+            virtualConsole: TokenMinter.virtualConsole,
         },
     );
 
-    public constructor(chInfo: BGChallengeInfo) {
+    public constructor(chInfo: BGChallengeInfo, logger: Logger) {
         this.smuggle = {
             hsInfo: JSON.stringify(chInfo),
             hError: Error,
@@ -153,6 +161,7 @@ class TokenMinter {
             hcbSnapshotReject: this.snapshot.reject,
             hcbMinterResolve: this.minter.resolve,
             hcbMinterReject: this.minter.reject,
+            hcbLog: logger.log,
         } as SmuggleData;
 
         const ctx = this.dom.getInternalVMContext();
@@ -229,11 +238,9 @@ class TokenMinter {
         resp: PoTokenResponse,
         integrityToken: string,
         expiry: number,
-        logger: Logger,
     ): Promise<PotResp<MinterState.MinterAvailable>> {
         this.as<MinterState.NeedsIntegrityToken>();
 
-        logger.warn(integrityToken);
         const hsIT = atob(integrityToken.replace(/-/g, "+").replace(/_/g, "/"));
         this.expiry = expiry;
 
@@ -360,22 +367,14 @@ export interface StaticPotCache {
 class Logger {
     readonly debug: (msg: string) => void;
     readonly log: (msg: string) => void;
-    readonly warn: (msg: string) => void;
-    readonly error: (msg: string) => void;
 
     constructor(verbose: boolean) {
-        if (verbose) {
-            this.debug = (msg: string) => {
-                process.stderr.write(`${msg}\n`);
-            };
-            this.log = (msg: string) => {
-                process.stderr.write(`${msg}\n`);
-            };
-        } else {
-            this.debug = this.log = () => {};
-        }
-        this.warn = console.warn.bind(console);
-        this.error = console.error.bind(console);
+        const log = (message: string) => {
+            process.stderr.write(`${message}\n`);
+        }, nop = ()=>{};
+
+        this.debug = verbose ? log : nop;
+        this.log = log;
     }
 }
 
@@ -802,7 +801,7 @@ export class SessionManager {
                     );
                     this._minterCache.set(
                         vmId,
-                        (tokenMinter = new TokenMinter(info)),
+                        (tokenMinter = new TokenMinter(info, this.logger)),
                     );
                     this.counter.inc("challengesExecuted");
                     resp = await tokenMinter.getSnapshot(info.challenge, resp);
@@ -830,7 +829,6 @@ export class SessionManager {
                         resp,
                         integrityToken,
                         expiry,
-                        this.logger,
                     );
                     this.counter.inc("integrityTokenResolved");
 
@@ -873,7 +871,7 @@ export class SessionManager {
             return resp;
         } catch (e) {
             this.counter.inc("reqErrors");
-            if (e?.stack) this.logger.error(e.stack);
+            if (e?.stack) this.logger.log(e.stack);
             return {
                 vmId,
                 state: MinterState.Uninitialised,
