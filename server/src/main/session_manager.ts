@@ -122,11 +122,15 @@ class TokenMinter {
     private static readonly bg = new Script(vmScriptText, {
         filename: "bg.js",
     });
+    // NOTE: this uses the console instead of Logger
     private static readonly virtualConsole = new VirtualConsole().on("jsdomError", (e) => {
-        // NOTE: we use the console instead of Logger here
         console.error(
             (e as any).type === "unhandled-exception" ? (e.cause as Error).stack : e.message,
         );
+    }).on("trace", (...args) => {
+        console.trace("vm trace:", ...args);
+    }).on("debug", (...args) => {
+        console.warn("vm debug:", ...args);
     });
 
     private readonly snapshot = Promise.withResolvers<SnapshotData>();
