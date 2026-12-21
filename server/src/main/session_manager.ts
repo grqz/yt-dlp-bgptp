@@ -192,6 +192,8 @@ class TokenMinter {
     }
 
     private rethrow(e: any): never {
+        if (e instanceof Error)
+            throw e;
         throw new Error(e?.message ?? "Guest error", { cause: e });
     }
     private wrapGuestError<T>(cb: () => Promise<T>): Promise<T>;
@@ -250,11 +252,10 @@ class TokenMinter {
     ): Promise<PotResp<MinterState.MinterAvailable>> {
         this.as<MinterState.NeedsIntegrityToken>();
 
-        const hsIT = atob(integrityToken.replace(/-/g, "+").replace(/_/g, "/"));
         this.expiry = expiry;
 
         const minter = await this.wrapGuestError(async () => {
-            this.smuggle.gcbContinue(hsIT);
+            this.smuggle.gcbContinue(integrityToken);
             return await this.minter.promise;
         });
 

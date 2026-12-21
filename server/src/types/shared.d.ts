@@ -41,7 +41,7 @@ export type SmuggleData = {
         program: string;
     };
     gaWpso: ((it: Uint8Array) => (contentBinding: Uint8Array) => Uint8Array)[];
-    gcbContinue: (this: SmuggleData, hsIT: string) => Promise<void>;
+    gcbContinue: (this: SmuggleData, integrityToken: string) => Promise<void>;
     gcbShutdown: ShutdownFunc;
     gcbBg: (this: SmuggleData, challenge: string) => Promise<void>;
 };

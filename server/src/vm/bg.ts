@@ -92,9 +92,10 @@ declare global {
         }
     };
 
-    this.gcbContinue = async function (this: SmuggleData, hsIT: string) {
+    this.gcbContinue = async function (this: SmuggleData, integrityToken: string) {
         try {
-            this.hcbLog(hsIT);
+            this.hcbLog(integrityToken);
+            const hsIT = atob(integrityToken.replace(/-/g, "+").replace(/_/g, "/"));
             const it = new Uint8Array(
                 [...hsIT].map((char) => char.charCodeAt(0)),
             );
