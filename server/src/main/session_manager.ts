@@ -19,14 +19,13 @@ import type {
 } from "../types/shared.d.ts";
 import { vmScriptText } from "./generated/embed.ts";
 
-const myDeno = (globalThis as any).Deno;
-if ((globalThis as any).Deno !== undefined) {
-    myDeno.permissions.revokeSync({ name: "ffi" });
+if (typeof Deno !== "undefined") {
+    Deno.permissions.revokeSync({ name: "ffi" });
     if (
-        myDeno.permissions.requestSync({ name: "read", path: "/usr/bin/ldd" })
+        Deno.permissions.requestSync({ name: "read", path: "/usr/bin/ldd" })
             .state === "granted"
     ) {
-        myDeno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
+        Deno.permissions.revokeSync({ name: "read", path: "/usr/bin/ldd" });
     } else if (process.platform === "linux") {
         throw new Error("unreachable: ldd must be readable");
     }

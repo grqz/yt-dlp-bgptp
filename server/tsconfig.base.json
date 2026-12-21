@@ -13,6 +13,6 @@
         "noUncheckedIndexedAccess": true,
         "rewriteRelativeImportExtensions": true,
         "useUnknownInCatchVariables": false,
-        "types": ["node"]
+        "types": ["node", "deno"]
     }
 }

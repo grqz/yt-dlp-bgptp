@@ -4,6 +4,7 @@
     "npm:@commander-js/extra-typings@^15.1.0": "15.1.0_commander@15.1.0",
     "npm:@eslint/js@^10.0.1": "10.0.1_eslint@10.17.0",
     "npm:@napi-rs/canvas@^1.2.1": "1.2.1",
+    "npm:@types/deno@^2.7.1": "2.7.1",
     "npm:@types/express@^5.0.6": "5.0.6",
     "npm:@types/jsdom@30": "30.0.0",
     "npm:@types/node@^26.6.12": "26.6.12",
@@ -564,6 +565,9 @@
       "dependencies": [
         "@types/node"
       ]
+    },
+    "@types/deno@2.7.1": {
+      "integrity": "sha512-TC8OW+VSokIGnKEfa1JxVq9q8ocpA0ljcYRstYuEzjT7wAw768Zs61WqAB7vg9nD6wR9WjIhJ9+t6aFnthcQ1w=="
     },
     "@types/estree@1.0.11": {
       "integrity": "sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg=="
@@ -1940,6 +1944,7 @@
         "npm:@commander-js/extra-typings@^15.1.0",
         "npm:@eslint/js@^10.0.1",
         "npm:@napi-rs/canvas@^1.2.1",
+        "npm:@types/deno@^2.7.1",
         "npm:@types/express@^5.0.6",
         "npm:@types/jsdom@30",
         "npm:@types/node@^26.6.12",
